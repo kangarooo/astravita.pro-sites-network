@@ -7,12 +7,12 @@ final class AVSN_Settings {
 	private const OPTION = 'avsn_settings';
 
 	/** Names no member can point anywhere: infrastructure, mail and AstraVita's own subdomains. */
-	private const RESERVED = 'www,mail,email,webmail,smtp,imap,pop,pop3,mx,ns,ns1,ns2,ns3,ftp,sftp,ssh,cpanel,hpanel,autodiscover,autoconfig,api,app,cdn,static,assets,media,img,admin,administrator,root,login,signin,signup,register,account,accounts,id,auth,sso,secure,security,pay,payment,payments,billing,bank,shop,store,support,help,info,status,blog,news,docs,dev,test,staging,demo,sh,scam,date,maps,links,vote,votes,events,theatre,astravita,official,localhost';
+	private const RESERVED = 'www,mail,email,webmail,smtp,imap,pop,pop3,mx,ns,ns1,ns2,ns3,ftp,sftp,ssh,cpanel,hpanel,autodiscover,autoconfig,api,app,cdn,static,assets,media,img,admin,administrator,root,login,signin,signup,register,account,accounts,id,auth,sso,secure,security,pay,payment,payments,billing,bank,shop,store,support,help,info,status,blog,news,docs,dev,test,staging,demo,sh,scam,date,maps,links,vote,votes,meetzy,network,sites,events,theatre,astravita,official,localhost';
 
 	public static function defaults(): array {
 		return array(
 			'provider'        => 'manual', // manual | cloudflare | hostinger.
-			'allow_github'    => 1,
+			'allow_github'    => 'admins', // off | admins | all.
 			'cf_zone_id'      => '',
 			'cf_token'        => '',
 			'hostinger_token' => '',
@@ -39,7 +39,7 @@ final class AVSN_Settings {
 	public static function save( array $in ): void {
 		$new                 = array_merge( self::defaults(), (array) get_site_option( self::OPTION, array() ) );
 		$new['provider']     = in_array( $in['provider'] ?? '', array( 'manual', 'cloudflare', 'hostinger' ), true ) ? $in['provider'] : 'manual';
-		$new['allow_github'] = empty( $in['allow_github'] ) ? 0 : 1;
+		$new['allow_github'] = in_array( $in['allow_github'] ?? '', array( 'off', 'admins', 'all' ), true ) ? $in['allow_github'] : 'off';
 		$new['cf_zone_id']   = preg_replace( '/[^a-f0-9]/', '', strtolower( (string) ( $in['cf_zone_id'] ?? '' ) ) );
 		foreach ( array( 'cf_token', 'hostinger_token' ) as $key ) {
 			$value = trim( (string) ( $in[ $key ] ?? '' ) );
@@ -53,6 +53,19 @@ final class AVSN_Settings {
 		$words                 = preg_split( '/[\s,]+/', strtolower( (string) ( $in['extra_reserved'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
 		$new['extra_reserved'] = implode( ', ', array_map( 'sanitize_key', $words ) );
 		update_site_option( self::OPTION, $new );
+	}
+
+	/** Browsers send login cookies to every subdomain, so also to members' GitHub pages. */
+	public static function cookies_are_shared(): bool {
+		return defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN && str_ends_with( '.' . self::domain(), '.' . ltrim( (string) COOKIE_DOMAIN, '.' ) );
+	}
+
+	public static function github_open( int $user_id ): bool {
+		$who = self::get( 'allow_github' );
+		if ( 1 === $who ) { // Saved by 0.1.
+			$who = 'all';
+		}
+		return 'all' === $who || ( 'admins' === $who && is_super_admin( $user_id ) );
 	}
 
 	/** @return list<string> */

@@ -1,0 +1,429 @@
+# Copyright (C) 2026 AstraVita
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: Latvian\n"
+"Language: lv\n"
+"Plural-Forms: nplurals=3; plural=(n%10==0 || n%100>=11 && n%100<=19 ? 0 : n%10==1 && n%100!=11 ? 1 : 2);\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-29T18:41:16+00:00\n"
+"Project-Id-Version: AstraVita Sites Network 0.2.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/astravita.pro-sites-network\n"
+"X-Domain: astravita-sites-network\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: astravita-sites-network.php:3
+msgid "AstraVita Sites Network"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: astravita-sites-network.php:4
+msgid "https://github.com/kangarooo/astravita.pro-sites-network"
+msgstr ""
+
+#. Description of the plugin
+#: astravita-sites-network.php:6
+msgid "My Site: every member chooses what their subdomain shows - their profile, a WordPress site or their own GitHub Pages site."
+msgstr ""
+
+#. Author of the plugin
+#: astravita-sites-network.php:10
+msgid "AstraVita"
+msgstr ""
+
+#: astravita-sites-network.php:68
+msgid "AstraVita Sites Network needs WordPress Multisite."
+msgstr "AstraVita Sites Network darbojas tikai WordPress Multisite tīklā."
+
+#: includes/class-dns.php:29
+msgid "This address already has another DNS record. Please contact support."
+msgstr "Šai adresei jau ir cits DNS ieraksts. Lūdzu, sazinies ar atbalstu."
+
+#: includes/class-dns.php:192
+msgid "The address could not be updated right now. We will try again."
+msgstr "Adresi šobrīd neizdevās atjaunināt. Mēģināsim vēlreiz."
+
+#: includes/class-my-site.php:19
+#: includes/class-my-site.php:30
+#: includes/class-my-site.php:60
+#: includes/class-my-site.php:126
+msgid "My Site"
+msgstr "Mana vietne"
+
+#: includes/class-my-site.php:96
+msgid "Please choose what your address shows."
+msgstr "Lūdzu, izvēlies, ko rādīt tavā adresē."
+
+#: includes/class-my-site.php:114
+#: includes/class-my-site.php:183
+msgid "We found your GitHub page. Your address will be connected soon; until then it shows the same page as before."
+msgstr "Tava GitHub lapa ir atrasta. Adrese drīz tiks pieslēgta; līdz tam tā rāda to pašu, ko iepriekš."
+
+#: includes/class-my-site.php:117
+msgid "Done. Your address shows your profile."
+msgstr "Gatavs. Tava adrese rāda tavu profilu."
+
+#: includes/class-my-site.php:118
+msgid "Done. Your address shows your WordPress site."
+msgstr "Gatavs. Tava adrese rāda tavu WordPress vietni."
+
+#: includes/class-my-site.php:119
+msgid "Connected. It can take up to an hour until everyone sees your GitHub page and it opens with https."
+msgstr "Pieslēgts. Var paiet līdz stundai, kamēr visi redz tavu GitHub lapu un tā atveras ar https."
+
+#: includes/class-my-site.php:140
+msgid "Log in to choose your site."
+msgstr "Pieslēdzies, lai izvēlētos savu vietni."
+
+#: includes/class-my-site.php:143
+#: includes/class-switcher.php:251
+msgid "Only Smart-ID verified members (16+) can choose a site."
+msgstr "Vietni var izvēlēties tikai ar Smart-ID apstiprināti dalībnieki (16+)."
+
+#: includes/class-my-site.php:147
+#: includes/class-switcher.php:255
+msgid "Your username cannot be used as a web address."
+msgstr "Tavu lietotājvārdu nevar izmantot kā tīmekļa adresi."
+
+#: includes/class-my-site.php:159
+msgid "Profile"
+msgstr "Profils"
+
+#: includes/class-my-site.php:160
+msgid "WordPress site"
+msgstr "WordPress vietne"
+
+#: includes/class-my-site.php:161
+msgid "GitHub site"
+msgstr "GitHub vietne"
+
+#. translators: %s: Profile, WordPress site or GitHub site
+#: includes/class-my-site.php:178
+#, php-format
+msgid "shows: %s"
+msgstr "rāda: %s"
+
+#: includes/class-my-site.php:185
+msgid "We are disconnecting GitHub. Your address may show the GitHub page a little longer."
+msgstr "Atslēdzam GitHub. Tava adrese vēl kādu brīdi var rādīt GitHub lapu."
+
+#: includes/class-my-site.php:194
+msgid "What should your address show?"
+msgstr "Ko rādīt tavā adresē?"
+
+#: includes/class-my-site.php:198
+msgid "Visitors go to your AstraVita profile."
+msgstr "Apmeklētāji nonāk tavā AstraVita profilā."
+
+#: includes/class-my-site.php:203
+msgid "Your WordPress site. If you switch away it is hidden, not deleted."
+msgstr "Tava WordPress vietne. Ja izvēlēsies ko citu, tā tiks paslēpta, nevis dzēsta."
+
+#: includes/class-my-site.php:203
+msgid "We make a WordPress site for you. Choose how it looks; you can change it later."
+msgstr "Izveidosim tev WordPress vietni. Izvēlies tās izskatu; vēlāk to varēsi mainīt."
+
+#: includes/class-my-site.php:206
+msgid "Theme"
+msgstr "Tēma"
+
+#: includes/class-my-site.php:214
+msgid "Open the dashboard"
+msgstr "Atvērt vadības paneli"
+
+#: includes/class-my-site.php:221
+msgid "Your own GitHub Pages site, shown at this address."
+msgstr "Tava GitHub Pages vietne šajā adresē."
+
+#: includes/class-my-site.php:224
+msgid "In your GitHub repository open Settings → Pages."
+msgstr "Savā GitHub repozitorijā atver Settings → Pages."
+
+#: includes/class-my-site.php:224
+msgid "Open it on GitHub"
+msgstr "Atvērt GitHub"
+
+#: includes/class-my-site.php:225
+msgid "Under Custom domain enter this address and save:"
+msgstr "Laukā Custom domain ieraksti šo adresi un saglabā:"
+
+#: includes/class-my-site.php:225
+msgid "Copied"
+msgstr "Nokopēts"
+
+#: includes/class-my-site.php:225
+msgid "Copy"
+msgstr "Kopēt"
+
+#: includes/class-my-site.php:226
+msgid "Fill in the fields below and press Save. We check your page and connect it."
+msgstr "Aizpildi laukus zemāk un spied Saglabāt. Pārbaudīsim tavu lapu un pieslēgsim to."
+
+#: includes/class-my-site.php:227
+msgid "Later, when GitHub allows it, tick Enforce HTTPS there."
+msgstr "Vēlāk, kad GitHub to atļauj, ieslēdz tur Enforce HTTPS."
+
+#: includes/class-my-site.php:229
+msgid "GitHub username or organisation"
+msgstr "GitHub lietotājvārds vai organizācija"
+
+#: includes/class-my-site.php:231
+msgid "Repository name"
+msgstr "Repozitorija nosaukums"
+
+#: includes/class-my-site.php:233
+msgid "Leave empty if it is username.github.io."
+msgstr "Atstāj tukšu, ja tas ir lietotājvārds.github.io."
+
+#: includes/class-my-site.php:238
+msgid "Save"
+msgstr "Saglabāt"
+
+#: includes/class-network-admin.php:17
+#: includes/class-network-admin.php:73
+msgid "Member names"
+msgstr "Dalībnieku adreses"
+
+#: includes/class-network-admin.php:79
+msgid "Checks finished."
+msgstr "Pārbaudes pabeigtas."
+
+#: includes/class-network-admin.php:80
+msgid "Disconnected. The member was told by email. To stop them connecting again, add the name to the reserved names below."
+msgstr "Atslēgts. Dalībniekam nosūtīts e-pasts. Lai viņš nevarētu pieslēgties atkārtoti, pievieno vārdu rezervētajiem vārdiem zemāk."
+
+#: includes/class-network-admin.php:81
+msgid "This name could not be changed right now. Try again in a minute."
+msgstr "Šo adresi šobrīd nevarēja mainīt. Mēģini pēc minūtes."
+
+#: includes/class-network-admin.php:82
+msgid "Settings saved."
+msgstr "Iestatījumi saglabāti."
+
+#: includes/class-network-admin.php:89
+msgid "This network uses folders, not subdomains, so member addresses cannot work."
+msgstr "Šis tīkls izmanto mapes, nevis apakšdomēnus, tāpēc dalībnieku adreses nevar darboties."
+
+#: includes/class-network-admin.php:92
+msgid "Login cookies are shared with all subdomains, so browsers also send them to members' GitHub pages. Limit them to the main site before opening GitHub sites to everyone (see the README)."
+msgstr "Pieslēgšanās sīkdatnes ir kopīgas visiem apakšdomēniem, tāpēc pārlūki tās sūta arī uz dalībnieku GitHub lapām. Pirms atver GitHub vietnes visiem, ierobežo tās ar galveno vietni (skati README)."
+
+#: includes/class-network-admin.php:96
+msgid "The hourly checks have not run for over 3 hours. Check that WP-Cron works on the main site."
+msgstr "Stundas pārbaudes nav notikušas vairāk nekā 3 stundas. Pārbaudi, vai galvenajā vietnē darbojas WP-Cron."
+
+#: includes/class-network-admin.php:99
+msgid "In the last day many GitHub pages failed their check at the same time, so nobody was disconnected."
+msgstr "Pēdējā dienā daudzas GitHub lapas vienlaikus neizturēja pārbaudi, tāpēc neviens netika atslēgts."
+
+#: includes/class-network-admin.php:103
+msgid "DNS changes for you to make"
+msgstr "DNS izmaiņas, kas jāveic tev"
+
+#: includes/class-network-admin.php:104
+msgid "Do"
+msgstr "Darbība"
+
+#: includes/class-network-admin.php:104
+msgid "Type"
+msgstr "Veids"
+
+#: includes/class-network-admin.php:104
+msgid "Name"
+msgstr "Nosaukums"
+
+#: includes/class-network-admin.php:104
+msgid "Points to"
+msgstr "Norāda uz"
+
+#: includes/class-network-admin.php:106
+msgid "Add"
+msgstr "Pievienot"
+
+#: includes/class-network-admin.php:106
+#: includes/class-network-admin.php:171
+msgid "Delete"
+msgstr "Dzēst"
+
+#: includes/class-network-admin.php:113
+msgid "Check now"
+msgstr "Pārbaudīt tagad"
+
+#: includes/class-network-admin.php:117
+msgid "Search names"
+msgstr "Meklēt adreses"
+
+#: includes/class-network-admin.php:119
+msgid "Address"
+msgstr "Adrese"
+
+#: includes/class-network-admin.php:119
+msgid "Shows"
+msgstr "Rāda"
+
+#: includes/class-network-admin.php:119
+msgid "Last check"
+msgstr "Pēdējā pārbaude"
+
+#: includes/class-network-admin.php:119
+msgid "Note"
+msgstr "Piezīme"
+
+#: includes/class-network-admin.php:119
+msgid "Action"
+msgstr "Darbība"
+
+#: includes/class-network-admin.php:132
+msgid "Disconnect GitHub"
+msgstr "Atslēgt GitHub"
+
+#: includes/class-network-admin.php:139
+msgid "No names yet. A name appears when its member opens My Site."
+msgstr "Adrešu vēl nav. Adrese parādās, kad dalībnieks atver lapu Mana vietne."
+
+#: includes/class-network-admin.php:144
+msgid "Settings"
+msgstr "Iestatījumi"
+
+#: includes/class-network-admin.php:148
+msgid "GitHub sites"
+msgstr "GitHub vietnes"
+
+#: includes/class-network-admin.php:151
+msgid "Off"
+msgstr "Izslēgtas"
+
+#: includes/class-network-admin.php:152
+msgid "Only network admins, for testing"
+msgstr "Tikai tīkla administratoriem, testēšanai"
+
+#: includes/class-network-admin.php:153
+msgid "All verified members"
+msgstr "Visiem apstiprinātajiem dalībniekiem"
+
+#: includes/class-network-admin.php:155
+msgid "DNS records"
+msgstr "DNS ieraksti"
+
+#: includes/class-network-admin.php:156
+msgid "I add them by hand"
+msgstr "Pievienoju pats ar roku"
+
+#: includes/class-network-admin.php:160
+msgid "Cloudflare zone ID"
+msgstr "Cloudflare zonas ID"
+
+#: includes/class-network-admin.php:167
+msgid "Set in wp-config.php"
+msgstr "Iestatīts failā wp-config.php"
+
+#: includes/class-network-admin.php:169
+msgid "Saved. Leave empty to keep it."
+msgstr "Saglabāts. Atstāj tukšu, lai to paturētu."
+
+#. translators: %s: constant name
+#: includes/class-network-admin.php:173
+#, php-format
+msgid "Safer: define( '%s', '...' ) in wp-config.php."
+msgstr "Drošāk: define( '%s', '...' ) failā wp-config.php."
+
+#: includes/class-network-admin.php:177
+msgid "More reserved names"
+msgstr "Citi rezervētie vārdi"
+
+#: includes/class-network-admin.php:177
+msgid "Separate with commas. www, mail, admin and other common names are always reserved."
+msgstr "Atdali ar komatiem. www, mail, admin un citi bieži lietoti vārdi vienmēr ir rezervēti."
+
+#: includes/class-router.php:28
+msgid "This site is moving. Please try again in a few minutes."
+msgstr "Šī vietne tiek pārcelta. Lūdzu, mēģini pēc dažām minūtēm."
+
+#: includes/class-switcher.php:46
+msgid "Your last change is still being saved. Wait a moment and try again."
+msgstr "Tava iepriekšējā izmaiņa vēl tiek saglabāta. Uzgaidi brīdi un mēģini vēlreiz."
+
+#: includes/class-switcher.php:71
+msgid "WordPress sites need the AstraVita ID plugin."
+msgstr "WordPress vietnēm ir vajadzīgs AstraVita ID spraudnis."
+
+#: includes/class-switcher.php:74
+msgid "Please choose one of the listed themes."
+msgstr "Lūdzu, izvēlies vienu no sarakstā esošajām tēmām."
+
+#: includes/class-switcher.php:80
+msgid "Your WordPress site could not be created. Please contact support."
+msgstr "Tavu WordPress vietni neizdevās izveidot. Lūdzu, sazinies ar atbalstu."
+
+#: includes/class-switcher.php:97
+msgid "GitHub sites are not open yet. You can use your profile or a WordPress site."
+msgstr "GitHub vietnes vēl nav atvērtas. Vari izmantot profilu vai WordPress vietni."
+
+#: includes/class-switcher.php:100
+msgid "You have tried many times. Wait 10 minutes, then try again."
+msgstr "Tu jau mēģināji daudzas reizes. Uzgaidi 10 minūtes un mēģini vēlreiz."
+
+#: includes/class-switcher.php:121
+msgid "Please check the GitHub username and repository name."
+msgstr "Lūdzu, pārbaudi GitHub lietotājvārdu un repozitorija nosaukumu."
+
+#: includes/class-switcher.php:130
+msgid "Your previous GitHub address is still being removed. Please try again later."
+msgstr "Tava iepriekšējā GitHub adrese vēl tiek noņemta. Lūdzu, mēģini vēlāk."
+
+#: includes/class-switcher.php:171
+msgid "add"
+msgstr "pievienot"
+
+#: includes/class-switcher.php:202
+msgid "delete"
+msgstr "dzēst"
+
+#: includes/class-switcher.php:223
+msgid "An administrator disconnected your GitHub page. Your address shows your profile now."
+msgstr "Administrators atslēdza tavu GitHub lapu. Tava adrese tagad rāda tavu profilu."
+
+#. translators: %s: address such as anna.astravita.pro
+#: includes/class-switcher.php:241
+#, php-format
+msgid "We found your page, but its custom domain is not %s yet. In the repository open Settings → Pages, set it there and save, then try again."
+msgstr "Tava lapa ir atrasta, bet tās Custom domain vēl nav %s. Repozitorijā atver Settings → Pages, ieraksti to tur, saglabā un mēģini vēlreiz."
+
+#: includes/class-switcher.php:242
+msgid "We found no GitHub Pages site with these names. Check the spelling, and that Pages is switched on in the repository."
+msgstr "Ar šiem nosaukumiem GitHub Pages vietne nav atrasta. Pārbaudi rakstību un to, vai repozitorijā ir ieslēgts Pages."
+
+#: includes/class-switcher.php:243
+msgid "GitHub could not be reached. Please try again in a few minutes."
+msgstr "Neizdevās sazināties ar GitHub. Lūdzu, mēģini pēc dažām minūtēm."
+
+#: includes/class-switcher.php:259
+msgid "This address is already used by another site. Please contact support."
+msgstr "Šo adresi jau izmanto cita vietne. Lūdzu, sazinies ar atbalstu."
+
+#: includes/class-switcher.php:263
+msgid "Your site was suspended by an administrator, so it cannot be changed."
+msgstr "Administrators ir apturējis tavu vietni, tāpēc to nevar mainīt."
+
+#: includes/class-switcher.php:421
+msgid "GitHub checks are failing"
+msgstr "GitHub pārbaudes neizdodas"
+
+#. translators: %d: number of pages
+#: includes/class-switcher.php:423
+#, php-format
+msgid "%d connected GitHub pages failed their check at the same time. That is probably a GitHub problem, so nobody was disconnected."
+msgstr "Pārbaudi vienlaikus neizturēja pieslēgtās GitHub lapas (skaits: %d). Visticamāk, tā ir GitHub problēma, tāpēc neviens netika atslēgts."
+
+#: includes/class-switcher.php:430
+msgid "Your GitHub page was disconnected because your account is no longer verified."
+msgstr "Tava GitHub lapa tika atslēgta, jo tavs konts vairs nav apstiprināts."
+
+#: includes/class-switcher.php:442
+msgid "Your GitHub page was disconnected because it was removed or its custom domain changed. Your address shows your profile now."
+msgstr "Tava GitHub lapa tika atslēgta, jo tā ir noņemta vai tai mainīts Custom domain. Tava adrese tagad rāda tavu profilu."

@@ -4,17 +4,18 @@
  * Plugin URI:        https://github.com/kangarooo/astravita.pro-sites-network
  * Network:           true
  * Description:       My Site: every member chooses what their subdomain shows - their profile, a WordPress site or their own GitHub Pages site.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.4
  * Requires PHP:      8.2
  * Author:            AstraVita
  * License:           GPL-2.0-or-later
  * Text Domain:       astravita-sites-network
+ * Domain Path:       /languages
  */
 
 defined( 'ABSPATH' ) || exit;
 
-const AVSN_VERSION = '0.1.0';
+const AVSN_VERSION = '0.2.0';
 const AVSN_FILE    = __FILE__;
 define( 'AVSN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AVSN_URL', plugin_dir_url( __FILE__ ) );
@@ -45,6 +46,14 @@ function avsn_deactivate(): void {
 		restore_current_blog();
 	}
 }
+
+add_action(
+	'init',
+	static function () {
+		load_plugin_textdomain( 'astravita-sites-network', false, dirname( plugin_basename( AVSN_FILE ) ) . '/languages' );
+	},
+	1
+);
 
 if ( is_multisite() ) {
 	AVSN_Names::init();

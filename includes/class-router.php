@@ -47,7 +47,7 @@ final class AVSN_Router {
 	}
 
 	private static function send_to_profile( string $login ): void {
-		$user = '' !== $login ? get_user_by( 'login', $login ) : false;
+		$user = AVSN_Names::from_login( $login ) ? get_user_by( 'login', $login ) : false; // Reserved names such as admin give nothing away.
 		if ( ! $user || ! empty( $user->spam ) ) {
 			return;
 		}

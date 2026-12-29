@@ -14,7 +14,7 @@ final class AVSN_DNS {
 
 	public static function add( string $name, string $target ): bool|WP_Error {
 		if ( self::is_manual() ) {
-			return self::points_to( $name, $target );
+			return true === self::points_to( $name, $target );
 		}
 		$records = self::records( $name );
 		if ( is_wp_error( $records ) ) {
@@ -62,7 +62,7 @@ final class AVSN_DNS {
 
 	public static function remove( string $name, string $target ): bool|WP_Error {
 		if ( self::is_manual() ) {
-			return ! self::points_to( $name, $target );
+			return false === self::points_to( $name, $target ); // Unknown is not removed.
 		}
 		$records = self::records( $name );
 		if ( is_wp_error( $records ) ) {
@@ -86,13 +86,16 @@ final class AVSN_DNS {
 		return 'manual' === AVSN_Settings::get( 'provider' );
 	}
 
-	/** Public DNS answer, for manual mode. */
-	public static function points_to( string $name, string $target ): bool {
+	/** Public DNS answer, for manual mode. Null = the lookup failed. */
+	public static function points_to( string $name, string $target ): ?bool {
 		$host  = AVSN_Names::host( $name );
 		$found = apply_filters( 'avsn_lookup_cname', null, $host );
 		if ( null === $found ) {
 			$answers = @dns_get_record( $host, DNS_CNAME ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- warns when the name doesn't exist.
-			$found   = $answers[0]['target'] ?? '';
+			$found   = is_array( $answers ) ? ( $answers[0]['target'] ?? '' ) : false;
+		}
+		if ( false === $found ) {
+			return null;
 		}
 		return self::same( (string) $found, $target );
 	}

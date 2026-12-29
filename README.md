@@ -28,7 +28,8 @@ Switching away from WordPress hides the site and never deletes it.
    define( 'AVSN_CF_TOKEN', '...' );        // or
    define( 'AVSN_HOSTINGER_TOKEN', '...' );
    ```
-4. Members find the page under **Profile → My Site**, in the AstraVita bar, or on any main-site page with `[astravita_my_site]`.
+4. Choose who can connect GitHub: nobody, only network admins (default, for testing) or all verified members.
+5. Members find the page as a **My Site** tab on their BuddyPress profile, under **Profile → My Site** in the dashboard, in the AstraVita bar, or on any main-site page with `[astravita_my_site]`.
 
 ## Before opening GitHub sites to everyone
 
@@ -40,9 +41,21 @@ Switching away from WordPress hides the site and never deletes it.
 1. The member sets `username.astravita.pro` as the custom domain in their repository (Settings → Pages).
 2. The plugin opens `their-user.github.io/repo/`. GitHub forwards it to the custom domain, and only the repo's owner can set that, so the forward proves the page is theirs.
 3. Only then is the CNAME added. The WordPress site stays visible until the record exists.
-4. Every connected page is checked daily. After two failed checks an hour apart the record is removed, so nobody else can claim the name. If GitHub can't be reached, nothing changes.
+4. Every connected page is checked about every 6 hours. After two failed checks an hour apart the record is removed, so nobody else can claim the name. If GitHub can't be reached, or most pages fail at once, nothing changes and the network admin gets an email.
 
-The plugin only adds a record when the name has none, and only deletes a CNAME that still points to the expected GitHub address. Deleting an account or marking it as spam also removes its record.
+The plugin only adds a record when the name has none, and only deletes a CNAME that still points to the expected GitHub address. Deleting an account, marking it as spam or withdrawing its verification also removes its record. A deleted account's row is deleted once its record is gone.
+
+Only one change per name runs at a time, and each member gets ten GitHub tries in 10 minutes.
+
+## For the network admin
+
+- In "by hand" mode you get one email per record to add or delete, and the menu shows how many wait.
+- **Disconnect GitHub** takes a name off GitHub and tells the member. Add the name to the reserved names to stop them reconnecting.
+- The page warns you if the hourly checks stop. They use WP-Cron on the main site; on a quiet site call `wp-cron.php` from a real cron job.
+
+## Languages
+
+English and Latvian. After changing texts, update the files in `languages/`.
 
 ## For other plugins
 
@@ -59,3 +72,5 @@ On a local subdomain multisite at `avtest.test` with AstraVita ID active (GitHub
 ```bash
 wp eval-file wp-content/plugins/astravita.pro-sites-network/tests/test-switch.php
 ```
+
+GitHub runs the same tests on every push (`.github/workflows/tests.yml`).

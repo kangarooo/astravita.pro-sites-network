@@ -10,10 +10,14 @@ final class AVSN_Network_Admin {
 		add_action( 'network_admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_avsn_settings', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_avsn_check', array( __CLASS__, 'check' ) );
+		add_action( 'admin_post_avsn_disconnect', array( __CLASS__, 'disconnect' ) );
 	}
 
 	public static function menu(): void {
-		add_submenu_page( 'sites.php', __( 'Member names', 'astravita-sites-network' ), __( 'Member names', 'astravita-sites-network' ), 'manage_network_options', 'avsn-names', array( __CLASS__, 'render' ) );
+		$title = __( 'Member names', 'astravita-sites-network' );
+		$count = AVSN_Names::count_dns( 'waiting' );
+		$badge = $count ? ' <span class="awaiting-mod">' . number_format_i18n( $count ) . '</span>' : '';
+		add_submenu_page( 'sites.php', $title, $title . $badge, 'manage_network_options', 'avsn-names', array( __CLASS__, 'render' ) );
 	}
 
 	private static function back( string $done ): never {
@@ -40,6 +44,20 @@ final class AVSN_Network_Admin {
 		self::back( 'checked' );
 	}
 
+	public static function disconnect(): void {
+		$name = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
+		check_admin_referer( 'avsn_disconnect_' . $name );
+		if ( ! current_user_can( 'manage_network_options' ) ) {
+			wp_die( '', '', array( 'response' => 403 ) );
+		}
+		self::back( AVSN_Switcher::disconnect( $name ) ? 'disconnected' : 'busy' );
+	}
+
+	/** Hourly checks not running means dead GitHub pages stay connected. */
+	private static function checks_are_late(): bool {
+		return AVSN_Names::count_dns( 'active' ) + AVSN_Names::count_dns( 'waiting' ) > 0 && (int) get_site_option( 'avsn_last_tick' ) < time() - 3 * HOUR_IN_SECONDS;
+	}
+
 	public static function render(): void {
 		// phpcs:disable WordPress.Security.NonceVerification -- read-only list.
 		$search = sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) );
@@ -54,13 +72,31 @@ final class AVSN_Network_Admin {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Member names', 'astravita-sites-network' ); ?></h1>
 			<?php if ( $done ) : ?>
-				<div class="notice notice-success"><p><?php 'checked' === $done ? esc_html_e( 'Checks finished.', 'astravita-sites-network' ) : esc_html_e( 'Settings saved.', 'astravita-sites-network' ); ?></p></div>
+				<div class="notice notice-<?php echo 'busy' === $done ? 'error' : 'success'; ?>"><p>
+				<?php
+				echo esc_html(
+					match ( $done ) {
+						'checked'      => __( 'Checks finished.', 'astravita-sites-network' ),
+						'disconnected' => __( 'Disconnected. The member was told by email. To stop them connecting again, add the name to the reserved names below.', 'astravita-sites-network' ),
+						'busy'         => __( 'This name could not be changed right now. Try again in a minute.', 'astravita-sites-network' ),
+						default        => __( 'Settings saved.', 'astravita-sites-network' ),
+					}
+				);
+				?>
+				</p></div>
 			<?php endif; ?>
 			<?php if ( ! is_subdomain_install() ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'This network uses folders, not subdomains, so member addresses cannot work.', 'astravita-sites-network' ); ?></p></div>
 			<?php endif; ?>
-			<?php if ( AVSN_Settings::get( 'allow_github' ) && defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN && str_ends_with( '.' . AVSN_Settings::domain(), '.' . ltrim( COOKIE_DOMAIN, '.' ) ) ) : ?>
+			<?php if ( 'admins' !== AVSN_Settings::get( 'allow_github' ) && 'off' !== AVSN_Settings::get( 'allow_github' ) && AVSN_Settings::cookies_are_shared() ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Login cookies are shared with all subdomains, so browsers also send them to members\' GitHub pages. Limit them to the main site before opening GitHub sites to everyone (see the README).', 'astravita-sites-network' ); ?></p></div>
+			<?php endif; ?>
+
+			<?php if ( self::checks_are_late() ) : ?>
+				<div class="notice notice-warning"><p><?php esc_html_e( 'The hourly checks have not run for over 3 hours. Check that WP-Cron works on the main site.', 'astravita-sites-network' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( get_site_transient( 'avsn_outage' ) ) : ?>
+				<div class="notice notice-warning"><p><?php esc_html_e( 'In the last day many GitHub pages failed their check at the same time, so nobody was disconnected.', 'astravita-sites-network' ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( $waiting ) : ?>
@@ -80,7 +116,7 @@ final class AVSN_Network_Admin {
 			<form method="get"><input type="hidden" name="page" value="avsn-names">
 				<p class="search-box"><label class="screen-reader-text" for="avsn-s"><?php esc_html_e( 'Search names', 'astravita-sites-network' ); ?></label><input id="avsn-s" type="search" name="s" value="<?php echo esc_attr( $search ); ?>"> <button class="button"><?php esc_html_e( 'Search names', 'astravita-sites-network' ); ?></button></p>
 			</form>
-			<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Address', 'astravita-sites-network' ); ?></th><th><?php esc_html_e( 'Shows', 'astravita-sites-network' ); ?></th><th>GitHub</th><th>DNS</th><th><?php esc_html_e( 'Last check', 'astravita-sites-network' ); ?></th><th><?php esc_html_e( 'Note', 'astravita-sites-network' ); ?></th></tr></thead><tbody>
+			<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Address', 'astravita-sites-network' ); ?></th><th><?php esc_html_e( 'Shows', 'astravita-sites-network' ); ?></th><th>GitHub</th><th>DNS</th><th><?php esc_html_e( 'Last check', 'astravita-sites-network' ); ?></th><th><?php esc_html_e( 'Note', 'astravita-sites-network' ); ?></th><th><?php esc_html_e( 'Action', 'astravita-sites-network' ); ?></th></tr></thead><tbody>
 			<?php foreach ( $rows as $row ) : ?>
 				<tr>
 					<td><?php echo esc_html( AVSN_Names::host( $row->name ) ); ?></td>
@@ -89,10 +125,18 @@ final class AVSN_Network_Admin {
 					<td><?php echo esc_html( $row->dns_status . ( $row->fails ? " ({$row->fails} failed)" : '' ) ); ?></td>
 					<td><?php echo esc_html( (string) $row->checked_at ); ?></td>
 					<td><?php echo esc_html( trim( $row->dns_error . ' ' . $row->note ) ); ?></td>
+					<td>
+					<?php if ( in_array( $row->dns_status, array( 'active', 'adding' ), true ) ) : ?>
+						<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="avsn_disconnect"><input type="hidden" name="name" value="<?php echo esc_attr( $row->name ); ?>"><?php wp_nonce_field( 'avsn_disconnect_' . $row->name ); ?>
+							<button class="button button-small"><?php esc_html_e( 'Disconnect GitHub', 'astravita-sites-network' ); ?><span class="screen-reader-text"> <?php echo esc_html( $row->name ); ?></span></button>
+						</form>
+					<?php endif; ?>
+					</td>
 				</tr>
 			<?php endforeach; ?>
 			<?php if ( ! $rows ) : ?>
-				<tr><td colspan="6"><?php esc_html_e( 'No names yet. A name appears when its member opens My Site.', 'astravita-sites-network' ); ?></td></tr>
+				<tr><td colspan="7"><?php esc_html_e( 'No names yet. A name appears when its member opens My Site.', 'astravita-sites-network' ); ?></td></tr>
 			<?php endif; ?>
 			</tbody></table>
 			<?php echo wp_kses_post( (string) paginate_links( array( 'base' => add_query_arg( 'paged', '%#%' ), 'format' => '', 'current' => $page, 'total' => max( 1, (int) ceil( $total / self::PER_PAGE ) ) ) ) ); ?>
@@ -101,7 +145,13 @@ final class AVSN_Network_Admin {
 			<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="avsn_settings"><?php wp_nonce_field( 'avsn_settings' ); ?>
 				<table class="form-table" role="presentation">
-					<tr><th><?php esc_html_e( 'GitHub sites', 'astravita-sites-network' ); ?></th><td><label><input type="checkbox" name="allow_github" value="1" <?php checked( (bool) AVSN_Settings::get( 'allow_github' ) ); ?>> <?php esc_html_e( 'Members can connect GitHub Pages', 'astravita-sites-network' ); ?></label></td></tr>
+					<tr><th><?php esc_html_e( 'GitHub sites', 'astravita-sites-network' ); ?></th><td><label class="screen-reader-text" for="avsn-allow"><?php esc_html_e( 'GitHub sites', 'astravita-sites-network' ); ?></label>
+						<?php $who = 1 === AVSN_Settings::get( 'allow_github' ) ? 'all' : AVSN_Settings::get( 'allow_github' ); ?>
+						<select id="avsn-allow" name="allow_github">
+							<option value="off" <?php selected( in_array( $who, array( 0, 'off' ), true ) ); ?>><?php esc_html_e( 'Off', 'astravita-sites-network' ); ?></option>
+							<option value="admins" <?php selected( $who, 'admins' ); ?>><?php esc_html_e( 'Only network admins, for testing', 'astravita-sites-network' ); ?></option>
+							<option value="all" <?php selected( $who, 'all' ); ?>><?php esc_html_e( 'All verified members', 'astravita-sites-network' ); ?></option>
+						</select></td></tr>
 					<tr><th><label for="avsn-provider"><?php esc_html_e( 'DNS records', 'astravita-sites-network' ); ?></label></th><td><select id="avsn-provider" name="provider">
 						<option value="manual" <?php selected( $provider, 'manual' ); ?>><?php esc_html_e( 'I add them by hand', 'astravita-sites-network' ); ?></option>
 						<option value="cloudflare" <?php selected( $provider, 'cloudflare' ); ?>>Cloudflare</option>

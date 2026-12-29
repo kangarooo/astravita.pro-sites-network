@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AVSN_Names {
 
-	private const DB_VERSION = '1';
+	private const DB_VERSION = '2';
 
 	public static function init(): void {
 		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_install' ) );
@@ -40,6 +40,7 @@ final class AVSN_Names {
 			gh_repo varchar(100) NOT NULL DEFAULT '',
 			dns_target varchar(255) NOT NULL DEFAULT '',
 			dns_status varchar(12) NOT NULL DEFAULT 'none',
+			told tinyint(1) unsigned NOT NULL DEFAULT 0,
 			fails smallint(5) unsigned NOT NULL DEFAULT 0,
 			note text NOT NULL,
 			dns_error text NOT NULL,
@@ -117,6 +118,32 @@ final class AVSN_Names {
 		$wpdb->insert( self::table(), array_merge( array( 'note' => '', 'dns_error' => '' ), $data, array( 'name' => $name ) ) );
 	}
 
+	public static function lock_key( string $name ): string {
+		global $wpdb;
+		return 'avsn_' . md5( DB_NAME . $wpdb->base_prefix . $name );
+	}
+
+	/** Only one change per name at a time, or a slow DNS call could leave a record nobody tracks. */
+	public static function lock( string $name, int $wait = 0 ): bool {
+		global $wpdb;
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', self::lock_key( $name ), $wait ) );
+	}
+
+	public static function unlock( string $name ): void {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::lock_key( $name ) ) );
+	}
+
+	public static function count_dns( string $where ): int {
+		global $wpdb;
+		$sql = array(
+			'active'  => "dns_status = 'active'",
+			'waiting' => "dns_status IN ('adding','removing')",
+		);
+		// phpcs:ignore WordPress.DB.PreparedSQL
+		return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::table() . ' WHERE ' . $sql[ $where ] );
+	}
+
 	public static function delete( string $name ): void {
 		global $wpdb;
 		$wpdb->delete( self::table(), array( 'name' => $name ) );
@@ -127,13 +154,13 @@ final class AVSN_Names {
 		global $wpdb;
 		$marks = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
 		// phpcs:ignore WordPress.DB.PreparedSQL
-		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status IN ($marks) ORDER BY name", $statuses ) ) );
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status IN ($marks) ORDER BY checked_at, name", $statuses ) ) );
 	}
 
-	/** Connected names to check now: once a day, or every hour after a failed check. @return list<object> */
+	/** Connected names to check now: every 6 hours, or every hour after a failed check. @return list<object> */
 	public static function due( int $limit ): array {
 		global $wpdb;
-		$before = gmdate( 'Y-m-d H:i:s', time() - 20 * HOUR_IN_SECONDS );
+		$before = gmdate( 'Y-m-d H:i:s', time() - 5 * HOUR_IN_SECONDS );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status = 'active' AND (fails > 0 OR checked_at IS NULL OR checked_at < %s) ORDER BY fails DESC, checked_at LIMIT %d", $before, $limit ) ) );
 	}
@@ -153,6 +180,7 @@ final class AVSN_Names {
 		$row->user_id = (int) $row->user_id;
 		$row->site_id = (int) $row->site_id;
 		$row->fails   = (int) $row->fails;
+		$row->told    = (int) $row->told;
 		return $row;
 	}
 }

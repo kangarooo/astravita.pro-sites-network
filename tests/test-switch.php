@@ -12,11 +12,10 @@ if ( ! in_array( wp_parse_url( network_home_url(), PHP_URL_HOST ), array( 'avtes
 require_once ABSPATH . 'wp-admin/includes/ms.php';
 require_once ABSPATH . 'wp-admin/includes/user.php';
 
-$fails = 0;
+$GLOBALS['avsn_fails'] = 0; // wp eval-file runs this inside a function, so plain variables are not global.
 function check( $got, $want, string $what ): void {
-	global $fails;
 	$ok     = $got === $want;
-	$fails += $ok ? 0 : 1;
+	$GLOBALS['avsn_fails'] += $ok ? 0 : 1;
 	echo $ok ? "PASS $what\n" : "FAIL $what: got " . var_export( $got, true ) . ', want ' . var_export( $want, true ) . "\n";
 }
 function code( $r ) { return is_wp_error( $r ) ? $r->get_error_code() : $r; }
@@ -78,7 +77,7 @@ function fresh( string $login, bool $verified = true ): int {
 	if ( $verified ) { update_user_meta( $id, 'avid_age_verified', 1 ); }
 	return $id;
 }
-$set = static function ( array $o ) { update_site_option( 'avsn_settings', $o ); };
+$set = static function ( array $o ) { update_site_option( 'avsn_settings', $o + array( 'allow_github' => 'all' ) ); };
 $avid = (array) get_site_option( 'avid_settings', array() );
 update_site_option( 'avid_settings', array_merge( $avid, array( 'ms_allow_sites' => 1, 'ms_free_themes' => '' ) ) );
 foreach ( array( 'twentytwentyfour', 'twentytwentyfive' ) as $t ) { WP_Theme::network_enable_theme( $t ); }
@@ -203,7 +202,110 @@ check( row( 'hiddenuser' )->site_id, $zs, 'it is the same site' );
 wp_delete_site( $zs );
 check( array( row( 'hiddenuser' )->mode, row( 'hiddenuser' )->site_id ), array( 'profile', 0 ), 'deleted site: profile shown' );
 
+/* ================================================================ 0.2 */
+
+/* ---- who gets GitHub sites ---- */
+delete_site_option( 'avsn_settings' );
+$m = fresh( 'plainmember' );
+$gh['https://octo.github.io/plain/'] = array( 301, 'https://plainmember.avtest.test/' );
+check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), 'avsn_off', 'fresh install: GitHub closed for members' );
+grant_super_admin( $m );
+check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), true, 'fresh install: a network admin can test it' );
+AVSN_Switcher::to_profile( $m );
+revoke_super_admin( $m );
+
+/* ---- manual mode: a failed lookup is not "removed" ---- */
+$set( array( 'provider' => 'manual' ) );
+$mails = array();
+check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), true, 'manual: waiting for the record' );
+check( in_array( get_site_option( 'admin_email' ), (array) $mails, true ), true, 'manual: admin told a record is waiting' );
+$count = count( $mails );
+AVSN_Switcher::to_github( $m, 'octo', 'plain' );
+AVSN_Switcher::tick();
+check( count( $mails ), $count, 'manual: told only once' );
+$dns['plainmember.avtest.test'] = 'octo.github.io';
+AVSN_Switcher::tick();
+check( row( 'plainmember' )->mode, 'github', 'manual: connected' );
+$dns['plainmember.avtest.test'] = false; // Resolver failed.
+AVSN_Switcher::to_profile( $m );
+AVSN_Switcher::tick();
+check( row( 'plainmember' )->dns_status, 'removing', 'manual: failed lookup keeps the record on the list' );
+unset( $dns['plainmember.avtest.test'] );
+AVSN_Switcher::tick();
+check( row( 'plainmember' )->dns_status, 'none', 'manual: real removal is seen' );
+
+/* ---- two changes at the same time ---- */
+$other = new mysqli( '127.0.0.1', DB_USER, DB_PASSWORD, DB_NAME );
+$other->query( "SELECT GET_LOCK('" . AVSN_Names::lock_key( 'plainmember' ) . "', 0)" );
+add_filter( 'avsn_lock_wait', '__return_zero' );
+check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), 'avsn_busy', 'second change at the same time is refused' );
+AVSN_Names::save( 'plainmember', array( 'dns_status' => 'adding', 'dns_target' => 'octo.github.io', 'gh_user' => 'octo', 'gh_repo' => 'plain' ) );
+$dns['plainmember.avtest.test'] = 'octo.github.io';
+AVSN_Switcher::tick();
+check( row( 'plainmember' )->dns_status, 'adding', 'hourly check leaves a busy name alone' );
+$other->close();
+AVSN_Switcher::tick();
+check( row( 'plainmember' )->dns_status, 'active', 'and handles it next time' );
+
+/* ---- verification withdrawn ---- */
+delete_user_meta( $m, 'avid_age_verified' );
+AVSN_Names::save( 'plainmember', array( 'checked_at' => null ) );
+unset( $dns['plainmember.avtest.test'] );
+AVSN_Switcher::tick();
+check( array( row( 'plainmember' )->mode, row( 'plainmember' )->dns_status ), array( 'profile', 'none' ), 'no longer verified: disconnected' );
+
+/* ---- too many tries ---- */
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
+$r = fresh( 'fastmember' );
+delete_site_transient( "avsn_rate_$r" );
+for ( $i = 0; $i < 10; $i++ ) { $last = code( AVSN_Switcher::to_github( $r, 'octo', 'nothing' ) ); }
+check( $last, 'avsn_github_missing', 'ten tries are fine' );
+check( code( AVSN_Switcher::to_github( $r, 'octo', 'nothing' ) ), 'avsn_rate', 'the eleventh has to wait' );
+check( code( AVSN_Switcher::to_profile( $r ) ), true, 'other choices still work' );
+
+/* ---- GitHub answers wrongly for everyone ---- */
+$ids = array();
+for ( $i = 1; $i <= 6; $i++ ) {
+	$ids[ $i ] = fresh( "many$i" );
+	delete_site_transient( "avsn_rate_{$ids[$i]}" );
+	$gh[ "https://octo.github.io/many$i/" ] = array( 301, "https://many$i.avtest.test/" );
+	AVSN_Switcher::to_github( $ids[ $i ], 'octo', "many$i" );
+	$gh[ "https://octo.github.io/many$i/" ] = array( 404, '' );
+}
+$old   = static function () { for ( $i = 1; $i <= 6; $i++ ) { AVSN_Names::save( "many$i", array( 'checked_at' => '2020-01-01 00:00:00' ) ); } };
+$modes = static fn() => implode( ',', array_map( static fn( $i ) => row( "many$i" )->mode, range( 1, 6 ) ) );
+$mails = array();
+delete_site_transient( 'avsn_outage' );
+$old(); AVSN_Switcher::tick(); $old(); AVSN_Switcher::tick(); $old(); AVSN_Switcher::tick();
+check( $modes(), 'github,github,github,github,github,github', 'everyone failing at once disconnects nobody' );
+check( count( $mails ), 1, 'the admin gets one warning' );
+for ( $i = 3; $i <= 6; $i++ ) { $gh[ "https://octo.github.io/many$i/" ] = array( 301, "https://many$i.avtest.test/" ); }
+$old(); AVSN_Switcher::tick(); AVSN_Switcher::tick();
+check( $modes(), 'profile,profile,github,github,github,github', 'only the two really broken pages are disconnected' );
+
+/* ---- admin disconnects one name ---- */
+check( AVSN_Switcher::disconnect( 'many3' ), true, 'admin disconnects a name' );
+check( array( row( 'many3' )->mode, row( 'many3' )->dns_status ), array( 'profile', 'none' ), 'it shows the profile' );
+
+/* ---- nothing personal is kept ---- */
+wpmu_delete_user( $ids[4] );
+check( row( 'many4' ), null, 'deleted account: its row is gone too' );
+check( get_site_option( 'avsn_last_tick' ) > time() - 60, true, 'time of the last check is stored' );
+foreach ( array( 5, 6 ) as $i ) { AVSN_Switcher::to_profile( $ids[ $i ] ); }
+
+/* ---- what the member reads ---- */
+wp_set_current_user( $r );
+set_site_transient( "avsn_msg_$r", array( 'ok' => false, 'code' => 'avsn_github_missing', 'text' => 'T', 'mode' => 'github', 'user' => 'octo', 'repo' => '"><script>x</script>' ), 60 );
+$html = AVSN_My_Site::shortcode();
+check( str_contains( $html, 'aria-invalid="true"' ), true, 'wrong fields are marked for screen readers' );
+check( str_contains( $html, '<script>x' ), false, 'typed text is escaped' );
+switch_to_locale( 'lv' );
+check( str_contains( AVSN_My_Site::shortcode(), 'Ko rādīt tavā adresē?' ), true, 'the page is in Latvian for Latvian members' );
+restore_previous_locale();
+wp_set_current_user( 0 );
+
 update_site_option( 'avid_settings', $avid );
-$set( array() );
-echo $fails ? "\n$fails FAILED\n" : "\nALL PASSED\n";
-exit( $fails ? 1 : 0 );
+delete_site_option( 'avsn_settings' );
+$failed = $GLOBALS['avsn_fails'];
+echo $failed ? "\n$failed FAILED\n" : "\nALL PASSED\n";
+exit( $failed ? 1 : 0 );

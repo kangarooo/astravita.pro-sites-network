@@ -32,10 +32,28 @@ final class AVSN_Switcher {
 	/* ------------------------------------------------------------- choices */
 
 	public static function to_profile( int $user_id ): true|WP_Error {
+		return self::locked( $user_id, array( __CLASS__, 'do_profile' ) );
+	}
+
+	/** Runs one change with the name locked, on the row as it is once we hold the lock. */
+	private static function locked( int $user_id, callable $change ): true|WP_Error {
 		$row = self::row_or_error( $user_id );
 		if ( is_wp_error( $row ) ) {
 			return $row;
 		}
+		$name = $row->name;
+		if ( ! AVSN_Names::lock( $name, (int) apply_filters( 'avsn_lock_wait', 15 ) ) ) {
+			return new WP_Error( 'avsn_busy', __( 'Your last change is still being saved. Wait a moment and try again.', 'astravita-sites-network' ) );
+		}
+		try {
+			$row = self::row_or_error( $user_id );
+			return is_wp_error( $row ) ? $row : $change( $row );
+		} finally {
+			AVSN_Names::unlock( $name );
+		}
+	}
+
+	private static function do_profile( object $row ): true {
 		self::hide_site( $row->site_id );
 		AVSN_Names::save( $row->name, array( 'mode' => 'profile', 'note' => '' ) );
 		self::release_dns( $row->name );
@@ -43,10 +61,10 @@ final class AVSN_Switcher {
 	}
 
 	public static function to_wordpress( int $user_id, string $theme = '' ): true|WP_Error {
-		$row = self::row_or_error( $user_id );
-		if ( is_wp_error( $row ) ) {
-			return $row;
-		}
+		return self::locked( $user_id, static fn( object $row ) => self::do_wordpress( $row, $theme ) );
+	}
+
+	private static function do_wordpress( object $row, string $theme ): true|WP_Error {
 		$site_id = $row->site_id;
 		if ( ! $site_id ) {
 			if ( ! class_exists( 'AVID_Multisite' ) ) {
@@ -56,7 +74,7 @@ final class AVSN_Switcher {
 				return new WP_Error( 'avsn_theme', __( 'Please choose one of the listed themes.', 'astravita-sites-network' ) );
 			}
 			$installing = wp_installing();
-			$site_id = AVID_Multisite::create_member_site( $user_id );
+			$site_id = AVID_Multisite::create_member_site( $row->user_id );
 			wp_installing( $installing ); // Core leaves this on after making a site, and then drops transients.
 			if ( ! $site_id ) {
 				return new WP_Error( 'avsn_create', __( 'Your WordPress site could not be created. Please contact support.', 'astravita-sites-network' ) );
@@ -75,13 +93,28 @@ final class AVSN_Switcher {
 
 	/** Checks GitHub first, then adds the record; the old page stays until the record exists. */
 	public static function to_github( int $user_id, string $gh_user, string $gh_repo ): true|WP_Error {
-		if ( ! AVSN_Settings::get( 'allow_github' ) ) {
-			return new WP_Error( 'avsn_off', __( 'GitHub sites are switched off at the moment.', 'astravita-sites-network' ) );
+		if ( ! AVSN_Settings::github_open( $user_id ) ) {
+			return new WP_Error( 'avsn_off', __( 'GitHub sites are not open yet. You can use your profile or a WordPress site.', 'astravita-sites-network' ) );
 		}
-		$row = self::row_or_error( $user_id );
-		if ( is_wp_error( $row ) ) {
-			return $row;
+		if ( self::too_many_tries( $user_id ) ) {
+			return new WP_Error( 'avsn_rate', __( 'You have tried many times. Wait 10 minutes, then try again.', 'astravita-sites-network' ) );
 		}
+		return self::locked( $user_id, static fn( object $row ) => self::do_github( $row, $gh_user, $gh_repo ) );
+	}
+
+	/** Ten GitHub tries in 10 minutes, so nobody can use us to flood GitHub or the DNS service. */
+	private static function too_many_tries( int $user_id ): bool {
+		$key   = "avsn_rate_$user_id";
+		$tries = array_filter( (array) get_site_transient( $key ), static fn( $t ) => $t > time() - 10 * MINUTE_IN_SECONDS );
+		if ( count( $tries ) >= 10 ) {
+			return true;
+		}
+		$tries[] = time();
+		set_site_transient( $key, $tries, 10 * MINUTE_IN_SECONDS );
+		return false;
+	}
+
+	private static function do_github( object $row, string $gh_user, string $gh_repo ): true|WP_Error {
 		$gh_user = AVSN_GitHub::clean_user( $gh_user );
 		$gh_repo = $gh_user ? AVSN_GitHub::clean_repo( $gh_repo, $gh_user ) : null;
 		if ( ! $gh_user || null === $gh_repo ) {
@@ -104,6 +137,7 @@ final class AVSN_Switcher {
 				'gh_repo'    => $gh_repo,
 				'dns_target' => $target,
 				'dns_status' => 'active' === $before->dns_status ? 'active' : 'adding',
+				'told'       => 'adding' === $before->dns_status ? $before->told : 0,
 				'fails'      => 0,
 				'note'       => '',
 				'checked_at' => gmdate( 'Y-m-d H:i:s' ),
@@ -117,7 +151,7 @@ final class AVSN_Switcher {
 		$row    = AVSN_Names::get( $name );
 		$result = AVSN_DNS::add( $name, $row->dns_target );
 		if ( true === $result ) {
-			AVSN_Names::save( $name, array( 'mode' => 'github', 'dns_status' => 'active', 'note' => '', 'dns_error' => '' ) );
+			AVSN_Names::save( $name, array( 'mode' => 'github', 'dns_status' => 'active', 'told' => 0, 'note' => '', 'dns_error' => '' ) );
 			self::hide_site( $row->site_id );
 			return true;
 		}
@@ -133,7 +167,10 @@ final class AVSN_Switcher {
 			);
 			return $result;
 		}
-		return true; // Manual mode: waiting for the admin to add the record.
+		if ( ! $row->told ) { // Manual mode: waiting for the admin.
+			self::tell_admin_dns( $row, 'CNAME: ' . __( 'add', 'astravita-sites-network' ) );
+		}
+		return true;
 	}
 
 	/** @return bool Whether no record is left. */
@@ -152,15 +189,57 @@ final class AVSN_Switcher {
 		if ( $done ) {
 			$data['dns_target'] = '';
 		}
+		if ( 'removing' !== $row->dns_status ) {
+			$data['told'] = 0;
+			$row->told    = 0;
+		}
+		if ( $done && ! $row->user_id ) { // The account is gone, and now so is the record.
+			AVSN_Names::delete( $name );
+			return true;
+		}
 		AVSN_Names::save( $name, $data );
+		if ( false === $result && ! $row->told ) {
+			self::tell_admin_dns( $row, 'CNAME: ' . __( 'delete', 'astravita-sites-network' ) );
+		}
 		return $done;
+	}
+
+	/** One email per record that has to be added or deleted by hand. */
+	private static function tell_admin_dns( object $row, string $what ): void {
+		AVSN_Names::save( $row->name, array( 'told' => 1 ) );
+		self::mail_admin( AVSN_Names::host( $row->name ), "$what\n\n{$row->name}  CNAME  {$row->dns_target}\n\n" . network_admin_url( 'sites.php?page=avsn-names' ) );
+	}
+
+	private static function mail_admin( string $subject, string $text ): void {
+		wp_mail( (string) get_site_option( 'admin_email' ), '[AstraVita Sites] ' . $subject, $text );
+	}
+
+	/** Network admin takes a name off GitHub. */
+	public static function disconnect( string $name ): bool {
+		$row = AVSN_Names::get( $name );
+		if ( ! $row || 'none' === $row->dns_status || ! AVSN_Names::lock( $name, 15 ) ) {
+			return false;
+		}
+		self::take_off( $row, __( 'An administrator disconnected your GitHub page. Your address shows your profile now.', 'astravita-sites-network' ) );
+		AVSN_Names::unlock( $name );
+		return true;
+	}
+
+	/** Shows the profile again, removes the record and tells the member why. */
+	private static function take_off( object $row, string $note ): void {
+		AVSN_Names::save( $row->name, array( 'mode' => 'github' === $row->mode ? 'profile' : $row->mode, 'note' => $note ) );
+		self::release_dns( $row->name );
+		$user = get_userdata( $row->user_id );
+		if ( $user ) {
+			wp_mail( $user->user_email, AVSN_Names::host( $row->name ), $note . "\n\n" . AVSN_My_Site::url( $row->user_id ) );
+		}
 	}
 
 	private static function github_error( string $status, string $host ): ?WP_Error {
 		$messages = array(
 			/* translators: %s: address such as anna.astravita.pro */
-			'not_set' => sprintf( __( 'GitHub shows your page, but its custom domain is not %s yet. Set it in the repository under Settings → Pages, then try again.', 'astravita-sites-network' ), $host ),
-			'missing' => __( 'There is no GitHub Pages site at this address. Check the names, and that Pages is switched on in the repository.', 'astravita-sites-network' ),
+			'not_set' => sprintf( __( 'We found your page, but its custom domain is not %s yet. In the repository open Settings → Pages, set it there and save, then try again.', 'astravita-sites-network' ), $host ),
+			'missing' => __( 'We found no GitHub Pages site with these names. Check the spelling, and that Pages is switched on in the repository.', 'astravita-sites-network' ),
 			'unknown' => __( 'GitHub could not be reached. Please try again in a few minutes.', 'astravita-sites-network' ),
 		);
 		return isset( $messages[ $status ] ) ? new WP_Error( 'avsn_github_' . $status, $messages[ $status ] ) : null;
@@ -246,49 +325,121 @@ final class AVSN_Switcher {
 	public static function user_gone( $user_id ): void {
 		$user = get_userdata( (int) $user_id );
 		$row  = $user ? AVSN_Names::get( $user->user_login ) : null;
-		if ( $row && $row->user_id === (int) $user_id ) {
-			AVSN_Names::save( $row->name, array( 'mode' => 'profile' ) );
-			self::release_dns( $row->name );
+		if ( ! $row || $row->user_id !== (int) $user_id ) {
+			return;
+		}
+		$locked  = AVSN_Names::lock( $row->name, 15 );
+		$deleted = 'wpmu_delete_user' === current_action();
+		if ( $deleted && 'none' === $row->dns_status ) {
+			AVSN_Names::delete( $row->name );
+		} else {
+			// Without the lock the hourly check finishes this: the row has no valid member any more.
+			AVSN_Names::save( $row->name, array( 'mode' => 'profile', 'user_id' => $deleted ? 0 : $row->user_id ) );
+			if ( $locked ) {
+				self::release_dns( $row->name );
+			}
+		}
+		if ( $locked ) {
+			AVSN_Names::unlock( $row->name );
 		}
 	}
 
 	/* -------------------------------------------------------------- checks */
 
 	public static function tick(): void {
-		foreach ( AVSN_Names::with_dns( array( 'removing' ) ) as $row ) {
-			self::release_dns( $row->name );
+		if ( ! AVSN_Names::lock( '*tick*' ) ) { // Another run is still busy.
+			return;
 		}
-		foreach ( AVSN_Names::with_dns( array( 'adding' ) ) as $row ) {
-			if ( ! self::may_choose( $row->user_id ) ) {
-				self::release_dns( $row->name );
-			} elseif ( 'ok' === AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) ) ) {
-				self::finish_github( $row->name );
+		$until = time() + 45; // Stay well inside common PHP time limits; the next run goes on.
+		foreach ( AVSN_Names::with_dns( array( 'removing' ) ) as $row ) {
+			if ( time() < $until ) {
+				self::with_name( $row, static fn( object $row ) => self::release_dns( $row->name ) );
 			}
 		}
+		foreach ( AVSN_Names::with_dns( array( 'adding' ) ) as $row ) {
+			if ( time() < $until ) {
+				self::with_name( $row, array( __CLASS__, 'retry_adding' ) );
+			}
+		}
+		$results = array();
 		foreach ( AVSN_Names::due( 50 ) as $row ) {
-			self::check_connected( $row );
+			if ( time() < $until ) {
+				$results[] = array( $row, AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) ) );
+			}
+		}
+		$bad = count( array_filter( $results, static fn( $r ) => in_array( $r[1], array( 'missing', 'not_set' ), true ) ) );
+		if ( $bad >= 5 && $bad > AVSN_Names::count_dns( 'active' ) / 2 ) {
+			self::outage( $results, $bad );
+		} else {
+			foreach ( $results as list( $row, $status ) ) {
+				self::with_name( $row, static fn( object $row ) => self::check_connected( $row, $status ) );
+			}
+		}
+		update_site_option( 'avsn_last_tick', time() );
+		AVSN_Names::unlock( '*tick*' );
+	}
+
+	/** Runs $do on the current row, unless someone is changing the name or already has. */
+	private static function with_name( object $row, callable $do ): void {
+		if ( ! AVSN_Names::lock( $row->name ) ) {
+			return;
+		}
+		$now = AVSN_Names::get( $row->name );
+		if ( $now && $now->dns_status === $row->dns_status && $now->dns_target === $row->dns_target && $now->gh_repo === $row->gh_repo ) {
+			$do( $now );
+		}
+		AVSN_Names::unlock( $row->name );
+	}
+
+	private static function retry_adding( object $row ): void {
+		AVSN_Names::save( $row->name, array( 'checked_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+		if ( self::lost_permission( $row ) ) {
+			self::release_dns( $row->name );
+		} elseif ( 'ok' === AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) ) ) {
+			self::finish_github( $row->name );
 		}
 	}
 
+	/** Deleted, spam or no longer verified. While AstraVita ID is switched off nobody loses anything. */
+	private static function lost_permission( object $row ): bool {
+		if ( ! get_userdata( $row->user_id ) ) {
+			return true;
+		}
+		return function_exists( 'avid_is_verified_adult' ) && ! self::may_choose( $row->user_id );
+	}
+
+	/** Most pages fail together: that is GitHub or our connection, not the members. */
+	private static function outage( array $results, int $bad ): void {
+		foreach ( $results as list( $row ) ) {
+			AVSN_Names::save( $row->name, array( 'checked_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+		}
+		if ( get_site_transient( 'avsn_outage' ) ) {
+			return;
+		}
+		set_site_transient( 'avsn_outage', $bad, DAY_IN_SECONDS );
+		self::mail_admin(
+			__( 'GitHub checks are failing', 'astravita-sites-network' ),
+			/* translators: %d: number of pages */
+			sprintf( __( '%d connected GitHub pages failed their check at the same time. That is probably a GitHub problem, so nobody was disconnected.', 'astravita-sites-network' ), $bad ) . "\n\n" . network_admin_url( 'sites.php?page=avsn-names' )
+		);
+	}
+
 	/** Two failed checks, an hour apart, take the name off GitHub so nobody else can claim it there. */
-	public static function check_connected( object $row ): void {
-		$status = AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) );
-		$data   = array( 'checked_at' => gmdate( 'Y-m-d H:i:s' ) );
+	public static function check_connected( object $row, ?string $status = null ): void {
+		if ( self::lost_permission( $row ) ) {
+			self::take_off( $row, __( 'Your GitHub page was disconnected because your account is no longer verified.', 'astravita-sites-network' ) );
+			return;
+		}
+		$status ??= AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) );
+		$data     = array( 'checked_at' => gmdate( 'Y-m-d H:i:s' ) );
 		if ( 'ok' === $status ) {
 			$data['fails'] = 0;
 		} elseif ( 'unknown' !== $status ) {
 			$data['fails'] = $row->fails + 1;
 		}
 		AVSN_Names::save( $row->name, $data );
-		if ( ( $data['fails'] ?? 0 ) < 2 ) {
-			return;
-		}
-		$note = __( 'Your GitHub page was disconnected because it was removed or its custom domain changed. Your address shows your profile now.', 'astravita-sites-network' );
-		AVSN_Names::save( $row->name, array( 'mode' => 'profile', 'note' => $note ) );
-		self::release_dns( $row->name );
-		$user = get_userdata( $row->user_id );
-		if ( $user ) {
-			wp_mail( $user->user_email, AVSN_Names::host( $row->name ), $note . "\n\n" . AVSN_My_Site::url() );
+		if ( ( $data['fails'] ?? 0 ) >= 2 ) {
+			self::take_off( $row, __( 'Your GitHub page was disconnected because it was removed or its custom domain changed. Your address shows your profile now.', 'astravita-sites-network' ) );
 		}
 	}
 }
