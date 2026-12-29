@@ -1,0 +1,158 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * One row per member name: what the name shows, and which DNS record exists for it.
+ *
+ * dns_status: none | adding (record wanted) | active | removing (record must go).
+ * Rows outlive a deleted account while their DNS record still has to be removed.
+ */
+final class AVSN_Names {
+
+	private const DB_VERSION = '1';
+
+	public static function init(): void {
+		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_install' ) );
+	}
+
+	public static function table(): string {
+		global $wpdb;
+		return $wpdb->base_prefix . 'avsn_names';
+	}
+
+	public static function maybe_install(): void {
+		if ( self::DB_VERSION !== get_site_option( 'avsn_db' ) ) {
+			self::install();
+		}
+	}
+
+	public static function install(): void {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		$table = self::table();
+		dbDelta(
+			"CREATE TABLE $table (
+			name varchar(63) NOT NULL,
+			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			mode varchar(12) NOT NULL DEFAULT 'profile',
+			site_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			gh_user varchar(39) NOT NULL DEFAULT '',
+			gh_repo varchar(100) NOT NULL DEFAULT '',
+			dns_target varchar(255) NOT NULL DEFAULT '',
+			dns_status varchar(12) NOT NULL DEFAULT 'none',
+			fails smallint(5) unsigned NOT NULL DEFAULT 0,
+			note text NOT NULL,
+			dns_error text NOT NULL,
+			checked_at datetime DEFAULT NULL,
+			PRIMARY KEY  (name),
+			KEY user_id (user_id),
+			KEY dns_status (dns_status)
+			) {$wpdb->get_charset_collate()};"
+		);
+		update_site_option( 'avsn_db', self::DB_VERSION );
+	}
+
+	/** A username that works as one DNS label and isn't reserved. Empty string = not usable. */
+	public static function from_login( string $login ): string {
+		$ok = preg_match( '/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/D', $login ) && ! str_starts_with( $login, 'xn--' );
+		return $ok && ! in_array( $login, AVSN_Settings::reserved(), true ) ? $login : '';
+	}
+
+	public static function host( string $name ): string {
+		return $name . '.' . AVSN_Settings::domain();
+	}
+
+	public static function get( string $name ): ?object {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE name = %s', $name ) );
+		return $row ? self::cast( $row ) : null;
+	}
+
+	public static function by_site( int $site_id ): ?object {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $site_id ? $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE site_id = %d', $site_id ) ) : null;
+		return $row ? self::cast( $row ) : null;
+	}
+
+	/** The member's row; created on first use from what already exists. Null = name not usable. */
+	public static function for_user( int $user_id ): ?object {
+		$user = get_userdata( $user_id );
+		$name = $user ? self::from_login( $user->user_login ) : '';
+		if ( ! $name ) {
+			return null;
+		}
+		$row = self::get( $name );
+		if ( $row && $row->user_id === $user_id ) {
+			return $row;
+		}
+		if ( $row ) { // Left by a deleted account with the same name: usable once its record is gone.
+			if ( 'none' !== $row->dns_status || get_userdata( $row->user_id ) ) {
+				return null;
+			}
+			self::delete( $name );
+		}
+		$site_id = class_exists( 'AVID_Multisite' ) ? AVID_Multisite::own_site_id( $user_id ) : 0;
+		$site    = $site_id ? get_site( $site_id ) : null;
+		$own     = $site && self::host( $name ) === $site->domain;
+		self::save(
+			$name,
+			array(
+				'user_id' => $user_id,
+				'mode'    => $own ? 'wordpress' : 'profile',
+				'site_id' => $own ? $site_id : 0,
+				'note'    => '',
+			)
+		);
+		return self::get( $name );
+	}
+
+	public static function save( string $name, array $data ): void {
+		global $wpdb;
+		if ( self::get( $name ) ) {
+			$wpdb->update( self::table(), $data, array( 'name' => $name ) );
+			return;
+		}
+		$wpdb->insert( self::table(), array_merge( array( 'note' => '', 'dns_error' => '' ), $data, array( 'name' => $name ) ) );
+	}
+
+	public static function delete( string $name ): void {
+		global $wpdb;
+		$wpdb->delete( self::table(), array( 'name' => $name ) );
+	}
+
+	/** @return list<object> */
+	public static function with_dns( array $statuses ): array {
+		global $wpdb;
+		$marks = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status IN ($marks) ORDER BY name", $statuses ) ) );
+	}
+
+	/** Connected names to check now: once a day, or every hour after a failed check. @return list<object> */
+	public static function due( int $limit ): array {
+		global $wpdb;
+		$before = gmdate( 'Y-m-d H:i:s', time() - 20 * HOUR_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status = 'active' AND (fails > 0 OR checked_at IS NULL OR checked_at < %s) ORDER BY fails DESC, checked_at LIMIT %d", $before, $limit ) ) );
+	}
+
+	/** @return array{0:list<object>,1:int} Rows of one page, and the total. */
+	public static function page( int $page, int $per_page, string $search = '' ): array {
+		global $wpdb;
+		$like = '%' . $wpdb->esc_like( $search ) . '%';
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE name LIKE %s ORDER BY FIELD(dns_status,'removing','adding') DESC, name LIMIT %d OFFSET %d", $like, $per_page, ( max( 1, $page ) - 1 ) * $per_page ) );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::table() . ' WHERE name LIKE %s', $like ) );
+		// phpcs:enable
+		return array( array_map( array( __CLASS__, 'cast' ), $rows ), $total );
+	}
+
+	private static function cast( object $row ): object {
+		$row->user_id = (int) $row->user_id;
+		$row->site_id = (int) $row->site_id;
+		$row->fails   = (int) $row->fails;
+		return $row;
+	}
+}

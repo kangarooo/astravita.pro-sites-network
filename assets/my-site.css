@@ -1,0 +1,16 @@
+.avsn{max-width:44rem;font-size:1rem;line-height:1.5}
+.avsn-now{display:flex;flex-wrap:wrap;gap:.25rem .75rem;margin:1rem 0;font-size:1.125rem}
+.avsn-now a{font-weight:600;overflow-wrap:anywhere}
+.avsn fieldset{border:0;margin:0 0 1.25rem;padding:0}
+.avsn legend{font-weight:600;padding:0;margin-bottom:.5rem}
+.avsn-choice{border:1px solid #c3c4c7;border-radius:6px;padding:1rem;margin-bottom:.75rem;background:#fff;color:#1d2327}
+.avsn-choice:has(input[type=radio]:checked){border-color:#2271b1;box-shadow:0 0 0 1px #2271b1}
+.avsn-choice p{margin:.25rem 0 0;font-size:.9375rem}
+.avsn-more{margin-top:.75rem}
+.avsn-more ol{margin:0 0 1rem 1.25rem;padding:0}
+.avsn-more li{margin-bottom:.35rem}
+.avsn-more>label{display:block;font-weight:600;margin:.75rem 0 .25rem}
+.avsn-more input[type=text],.avsn-more select{width:100%;max-width:22rem;box-sizing:border-box}
+.avsn-msg{border-left:4px solid #2271b1;background:#f0f6fc;color:#1d2327;padding:.65rem .9rem;margin:1rem 0}
+.avsn-msg.is-ok{border-color:#00a32a;background:#edfaef}
+.avsn-msg.is-error{border-color:#d63638;background:#fcf0f1}

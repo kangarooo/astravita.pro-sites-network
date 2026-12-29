@@ -1,0 +1,209 @@
+<?php
+/**
+ * Runs in a local subdomain multisite with AstraVita ID active:
+ *   wp eval-file wp-content/plugins/astravita.pro-sites-network/tests/test-switch.php
+ * GitHub, Cloudflare and Hostinger are faked; nothing leaves the machine.
+ * It deletes its own test users and sites. Never run it on a live network.
+ */
+defined( 'ABSPATH' ) || exit;
+if ( ! in_array( wp_parse_url( network_home_url(), PHP_URL_HOST ), array( 'avtest.test' ), true ) ) {
+	exit( "Refusing to run: this is not the test network avtest.test\n" );
+}
+require_once ABSPATH . 'wp-admin/includes/ms.php';
+require_once ABSPATH . 'wp-admin/includes/user.php';
+
+$fails = 0;
+function check( $got, $want, string $what ): void {
+	global $fails;
+	$ok     = $got === $want;
+	$fails += $ok ? 0 : 1;
+	echo $ok ? "PASS $what\n" : "FAIL $what: got " . var_export( $got, true ) . ', want ' . var_export( $want, true ) . "\n";
+}
+function code( $r ) { return is_wp_error( $r ) ? $r->get_error_code() : $r; }
+function row( string $n ) { return AVSN_Names::get( $n ); }
+
+/* ---- fake internet ---- */
+$gh   = array(); // github.io URL => [status, location].
+$cf   = array( array( 'id' => 'keep1', 'type' => 'A', 'name' => 'avtest.test', 'content' => '1.2.3.4' ), array( 'id' => 'keep2', 'type' => 'TXT', 'name' => 'cfuser.avtest.test', 'content' => 'x' ) );
+$host = array( array( 'name' => '@', 'type' => 'A', 'records' => array( array( 'content' => '1.2.3.4' ) ) ), array( 'name' => 'mx', 'type' => 'CNAME', 'records' => array( array( 'content' => 'mail.x.' ) ) ) );
+$down = false;
+$sent = array();
+add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$gh, &$cf, &$host, &$down, &$sent ) {
+	$reply = static fn( int $c, $body = '', array $h = array() ) => array( 'headers' => $h, 'body' => is_string( $body ) ? $body : wp_json_encode( $body ), 'response' => array( 'code' => $c, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+	$h     = wp_parse_url( $url, PHP_URL_HOST );
+	if ( str_ends_with( $h, '.github.io' ) ) {
+		$a = $gh[ $url ] ?? array( 404, '' );
+		return 0 === $a[0] ? new WP_Error( 'x', 'timeout' ) : $reply( $a[0], '', $a[1] ? array( 'location' => $a[1] ) : array() );
+	}
+	$sent[] = array( $args['method'], $url, $args['body'] );
+	if ( $down ) {
+		return $reply( 500, 'oops' );
+	}
+	$body = json_decode( (string) $args['body'], true );
+	if ( 'api.cloudflare.com' === $h ) {
+		if ( 'GET' === $args['method'] ) {
+			return $reply( 200, array( 'success' => true, 'result' => $cf ) ); // Ignores the filter on purpose.
+		}
+		if ( 'POST' === $args['method'] ) {
+			$cf[] = array( 'id' => 'new' . count( $cf ) ) + $body;
+			return $reply( 200, array( 'success' => true, 'result' => array() ) );
+		}
+		$cf = array_values( array_filter( $cf, static fn( $r ) => basename( $url ) !== $r['id'] ) );
+		return $reply( 200, array( 'success' => true, 'result' => array() ) );
+	}
+	if ( 'GET' === $args['method'] ) {
+		return $reply( 200, $host );
+	}
+	if ( 'PUT' === $args['method'] ) {
+		$host = array_merge( $host, $body['zone'] );
+		return $reply( 200, array( 'message' => 'ok' ) );
+	}
+	$f    = $body['filters'][0];
+	$host = array_values( array_filter( $host, static fn( $r ) => ! ( $r['name'] === $f['name'] && $r['type'] === $f['type'] ) ) );
+	return $reply( 200, array( 'message' => 'ok' ) );
+}, 10, 3 );
+$dns = array();
+add_filter( 'avsn_lookup_cname', static function ( $x, $h ) use ( &$dns ) { return $dns[ $h ] ?? ''; }, 10, 2 );
+add_filter( 'pre_wp_mail', static function ( $x, $m ) use ( &$mails ) { $mails[] = $m['to']; return true; }, 10, 2 );
+$mails = array();
+
+/* ---- clean start ---- */
+function fresh( string $login, bool $verified = true ): int {
+	foreach ( get_sites( array( 'domain' => "$login.avtest.test" ) ) as $s ) { wp_delete_site( (int) $s->blog_id ); }
+	$old = get_user_by( 'login', $login );
+	if ( $old ) { wpmu_delete_user( $old->ID ); }
+	AVSN_Names::delete( $login );
+	$id = wp_create_user( $login, 'pw', "$login@example.org" );
+	add_user_to_blog( 1, $id, 'subscriber' );
+	if ( $verified ) { update_user_meta( $id, 'avid_age_verified', 1 ); }
+	return $id;
+}
+$set = static function ( array $o ) { update_site_option( 'avsn_settings', $o ); };
+$avid = (array) get_site_option( 'avid_settings', array() );
+update_site_option( 'avid_settings', array_merge( $avid, array( 'ms_allow_sites' => 1, 'ms_free_themes' => '' ) ) );
+foreach ( array( 'twentytwentyfour', 'twentytwentyfive' ) as $t ) { WP_Theme::network_enable_theme( $t ); }
+
+/* ---- names ---- */
+foreach ( array( 'anna' => 'anna', 'a-b1' => 'a-b1', 'www' => '', 'sh' => '', 'an.na' => '', 'an_na' => '', '-a' => '', 'xn--a' => '', "anna\n" => '', str_repeat( 'a', 64 ) => '' ) as $in => $want ) {
+	check( AVSN_Names::from_login( (string) $in ), $want, 'name ' . wp_json_encode( $in ) );
+}
+check( AVSN_GitHub::clean_user( 'Jane-Doe' ), 'jane-doe', 'GitHub user is lowercased' );
+foreach ( array( 'a/b', 'a.b', '-a', 'a@evil.com', 'a#', '' ) as $bad ) { check( AVSN_GitHub::clean_user( $bad ), '', "GitHub user refused: $bad" ); }
+check( AVSN_GitHub::clean_repo( '../x', 'a' ), null, 'repo with a path refused' );
+check( AVSN_GitHub::clean_repo( 'A.github.io', 'a' ), '', 'user.github.io means main site' );
+
+/* ---- profile and WordPress ---- */
+$set( array( 'provider' => 'manual' ) );
+$u = fresh( 'manualuser' );
+check( AVSN_Names::for_user( $u )->mode, 'profile', 'new member starts with profile' );
+check( count( get_sites( array( 'domain' => 'manualuser.avtest.test' ) ) ), 0, 'no WordPress site before choosing one' );
+check( code( AVSN_Switcher::to_wordpress( $u, 'not-a-theme' ) ), 'avsn_theme', 'unlisted theme refused' );
+check( code( AVSN_Switcher::to_wordpress( $u, 'twentytwentyfour' ) ), true, 'WordPress site created' );
+check( wp_installing(), false, 'installing mode is off again' );
+$sid = row( 'manualuser' )->site_id;
+check( get_blog_option( $sid, 'stylesheet' ), 'twentytwentyfour', 'chosen theme is active' );
+switch_to_blog( $sid ); $post = wp_insert_post( array( 'post_title' => 'Keep me', 'post_status' => 'publish' ) ); restore_current_blog();
+
+/* ---- GitHub, manual DNS ---- */
+check( code( AVSN_Switcher::to_github( $u, 'octo', 'site' ) ), 'avsn_github_missing', 'no Pages site: refused' );
+$gh['https://octo.github.io/site/'] = array( 200, '' );
+check( code( AVSN_Switcher::to_github( $u, 'octo', 'site' ) ), 'avsn_github_not_set', 'custom domain not set: refused' );
+$gh['https://octo.github.io/site/'] = array( 301, 'https://someone-else.avtest.test/' );
+check( code( AVSN_Switcher::to_github( $u, 'octo', 'site' ) ), 'avsn_github_not_set', 'page of another member: refused' );
+check( row( 'manualuser' )->mode, 'wordpress', 'refused: WordPress still shown' );
+$gh['https://octo.github.io/site/'] = array( 301, 'http://manualuser.avtest.test/' );
+check( code( AVSN_Switcher::to_github( $u, 'octo', 'site' ) ), true, 'GitHub confirmed' );
+check( array( row( 'manualuser' )->mode, row( 'manualuser' )->dns_status, get_site( $sid )->archived ), array( 'wordpress', 'adding', '0' ), 'WordPress stays until the record exists' );
+$dns['manualuser.avtest.test'] = 'octo.github.io.';
+AVSN_Switcher::tick();
+check( array( row( 'manualuser' )->mode, row( 'manualuser' )->dns_status, get_site( $sid )->archived ), array( 'github', 'active', '1' ), 'record seen: GitHub shown, WordPress hidden' );
+check( code( AVSN_Switcher::to_wordpress( $u ) ), true, 'back to WordPress' );
+check( array( row( 'manualuser' )->dns_status, row( 'manualuser' )->site_id, get_site( $sid )->archived ), array( 'removing', $sid, '0' ), 'same site shown again, record waits for removal' );
+check( get_blog_post( $sid, $post )->post_title, 'Keep me', 'content kept' );
+unset( $dns['manualuser.avtest.test'] );
+AVSN_Switcher::tick();
+check( row( 'manualuser' )->dns_status, 'none', 'removal seen' );
+
+/* ---- admin suspension wins ---- */
+update_blog_status( $sid, 'archived', 1 );
+check( code( AVSN_Switcher::to_wordpress( $u ) ), 'avsn_suspended', 'member cannot reopen a suspended site' );
+check( code( AVSN_Switcher::to_github( $u, 'octo', 'site' ) ), 'avsn_suspended', 'nor leave it for GitHub' );
+
+/* ---- who may choose ---- */
+$x = fresh( 'unverified', false );
+check( code( AVSN_Switcher::to_github( $x, 'octo', 'site' ) ), 'avsn_not_allowed', 'unverified member refused' );
+$o = fresh( 'occupied' );
+$oid = wpmu_create_blog( 'occupied.avtest.test', '/', 'Other', 1 );
+check( code( AVSN_Switcher::to_github( $o, 'octo', 'site' ) ), 'avsn_occupied', 'address used by another site refused' );
+wp_delete_site( $oid );
+
+/* ---- both DNS services ---- */
+foreach ( array( 'cloudflare' => 'cfuser', 'hostinger' => 'hguser' ) as $provider => $login ) {
+	$set( array( 'provider' => $provider, 'cf_zone_id' => 'abc', 'cf_token' => 't', 'hostinger_token' => 't' ) );
+	$id     = fresh( $login );
+	$before = 'cloudflare' === $provider ? $cf : $host;
+	$gh[ "https://octo.github.io/$login/" ] = array( 301, "https://$login.avtest.test/" );
+	if ( 'cloudflare' === $provider ) {
+		check( code( AVSN_Switcher::to_github( $id, 'octo', $login ) ), 'avsn_taken', 'cloudflare: name with another record refused' );
+		$cf     = array( $cf[0] );
+		$before = $cf;
+	}
+	$down = true;
+	check( code( AVSN_Switcher::to_github( $id, 'octo', $login ) ), 'avsn_dns', "$provider: service down" );
+	check( array( row( $login )->mode, row( $login )->dns_status ), array( 'profile', 'adding' ), "$provider: old page stays, will retry" );
+	$down = false;
+	AVSN_Switcher::tick();
+	check( array( row( $login )->mode, row( $login )->dns_status, row( $login )->dns_error ), array( 'github', 'active', '' ), "$provider: retry connects" );
+	$now = 'cloudflare' === $provider ? $cf : $host;
+	check( count( $now ), count( $before ) + 1, "$provider: exactly one record added" );
+	if ( 'cloudflare' === $provider ) { check( end( $now )['proxied'], false, 'cloudflare: DNS only' ); }
+	check( code( AVSN_Switcher::to_github( $id, 'octo', $login ) ), true, "$provider: saving again is harmless" );
+	check( count( 'cloudflare' === $provider ? $cf : $host ), count( $before ) + 1, "$provider: no second record" );
+	check( code( AVSN_Switcher::to_profile( $id ) ), true, "$provider: back to profile" );
+	check( 'cloudflare' === $provider ? $cf : $host, $before, "$provider: only our record removed" );
+	check( row( $login )->dns_status, 'none', "$provider: nothing left" );
+
+	/* page disappears */
+	AVSN_Switcher::to_github( $id, 'octo', $login );
+	$gh[ "https://octo.github.io/$login/" ] = array( 0, '' );
+	AVSN_Switcher::check_connected( row( $login ) ); AVSN_Switcher::check_connected( row( $login ) ); AVSN_Switcher::check_connected( row( $login ) );
+	check( row( $login )->mode, 'github', "$provider: GitHub outage changes nothing" );
+	$gh[ "https://octo.github.io/$login/" ] = array( 404, '' );
+	AVSN_Switcher::check_connected( row( $login ) );
+	check( row( $login )->mode, 'github', "$provider: one failed check only warns" );
+	AVSN_Switcher::tick();
+	check( array( row( $login )->mode, row( $login )->dns_status ), array( 'profile', 'none' ), "$provider: second failed check disconnects" );
+	check( 'cloudflare' === $provider ? $cf : $host, $before, "$provider: record removed" );
+	check( in_array( "$login@example.org", (array) $mails, true ), true, "$provider: member told by email" );
+
+	/* account deleted while the service is down */
+	$gh[ "https://octo.github.io/$login/" ] = array( 301, "https://$login.avtest.test/" );
+	AVSN_Switcher::to_github( $id, 'octo', $login );
+	$down = true;
+	wpmu_delete_user( $id );
+	check( row( $login )->dns_status, 'removing', "$provider: deleted account, record still queued" );
+	$down = false;
+	AVSN_Switcher::tick();
+	check( 'cloudflare' === $provider ? $cf : $host, $before, "$provider: deleted account's record removed later" );
+}
+foreach ( $sent as $s ) {
+	if ( 'PUT' === $s[0] && str_contains( (string) $s[2], '"overwrite":true' ) ) { check( true, false, 'overwrite must never be true' ); }
+}
+
+/* ---- hidden site and AstraVita ID ---- */
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
+$z = fresh( 'hiddenuser' );
+AVSN_Switcher::to_wordpress( $z );
+$zs = row( 'hiddenuser' )->site_id;
+AVSN_Switcher::to_profile( $z );
+check( get_site( $zs )->archived, '1', 'profile chosen: WordPress hidden' );
+check( AVID_Multisite::create_member_site( $z ), 0, 'AstraVita ID cannot make a second site' );
+check( code( AVSN_Switcher::to_wordpress( $z ) ), true, 'hidden site comes back' );
+check( row( 'hiddenuser' )->site_id, $zs, 'it is the same site' );
+wp_delete_site( $zs );
+check( array( row( 'hiddenuser' )->mode, row( 'hiddenuser' )->site_id ), array( 'profile', 0 ), 'deleted site: profile shown' );
+
+update_site_option( 'avid_settings', $avid );
+$set( array() );
+echo $fails ? "\n$fails FAILED\n" : "\nALL PASSED\n";
+exit( $fails ? 1 : 0 );

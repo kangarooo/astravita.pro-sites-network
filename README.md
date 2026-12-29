@@ -1,0 +1,61 @@
+# AstraVita Sites Network
+
+WordPress Multisite plugin for astravita.pro. Every member chooses what `username.astravita.pro` shows:
+
+| Choice | Visitors see |
+|---|---|
+| **Profile** (default) | Their AstraVita profile. No WordPress site exists until they ask for one. |
+| **WordPress site** | Their own site on the network, with one of the allowed themes. |
+| **GitHub site** | Their GitHub Pages site at the same address (CNAME, not a redirect). |
+
+Switching away from WordPress hides the site and never deletes it.
+
+## Needs
+
+- WordPress Multisite with **subdomains**, PHP 8.2+
+- [AstraVita ID](https://github.com/kangarooo/astravita-id): only Smart-ID verified 16+ members can choose, and it creates the WordPress sites
+- A `*` DNS record and a wildcard certificate that point to the WordPress server. **Never point `*` to GitHub.**
+
+## Setup
+
+1. Network-activate the plugin.
+2. **Network Admin → Sites → Member names**: choose how DNS records are made.
+   - *By hand* (default): the page lists each record to add or delete. Press **Check now** afterwards.
+   - *Cloudflare*: zone ID and an API token with "DNS Write" for this zone only.
+   - *Hostinger*: an API token from hPanel.
+3. Better, keep the token in `wp-config.php`:
+   ```php
+   define( 'AVSN_CF_TOKEN', '...' );        // or
+   define( 'AVSN_HOSTINGER_TOKEN', '...' );
+   ```
+4. Members find the page under **Profile → My Site**, in the AstraVita bar, or on any main-site page with `[astravita_my_site]`.
+
+## Before opening GitHub sites to everyone
+
+- **Login cookies.** A subdomain network shares its login cookies with every subdomain, so browsers also send them to members' GitHub pages. `define( 'COOKIE_DOMAIN', '' );` limits them to the site where the person logged in, but then members must log in again on their WordPress subdomain. AstraVita ID needs a sign-in step for that first.
+- **Do not verify the main domain in your own GitHub account.** It also covers direct subdomains, which should stop members from using theirs.
+
+## How GitHub is connected
+
+1. The member sets `username.astravita.pro` as the custom domain in their repository (Settings → Pages).
+2. The plugin opens `their-user.github.io/repo/`. GitHub forwards it to the custom domain, and only the repo's owner can set that, so the forward proves the page is theirs.
+3. Only then is the CNAME added. The WordPress site stays visible until the record exists.
+4. Every connected page is checked daily. After two failed checks an hour apart the record is removed, so nobody else can claim the name. If GitHub can't be reached, nothing changes.
+
+The plugin only adds a record when the name has none, and only deletes a CNAME that still points to the expected GitHub address. Deleting an account or marking it as spam also removes its record.
+
+## For other plugins
+
+```php
+add_filter( 'avsn_may_choose', fn( $ok, $user_id ) => $ok, 10, 2 );
+add_filter( 'avsn_reserved_names', fn( $names ) => $names );
+add_filter( 'avsn_profile_url', fn( $url, $user ) => $url, 10, 2 );
+```
+
+## Tests
+
+On a local subdomain multisite at `avtest.test` with AstraVita ID active (GitHub and the DNS services are faked):
+
+```bash
+wp eval-file wp-content/plugins/astravita.pro-sites-network/tests/test-switch.php
+```
