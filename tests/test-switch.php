@@ -22,6 +22,9 @@ function code( $r ) { return is_wp_error( $r ) ? $r->get_error_code() : $r; }
 function row( string $n ) { return AVSN_Names::get( $n ); }
 
 /* ---- fake internet ---- */
+add_filter( 'avsn_menu_url', static fn() => 'https://avtest.test/astravita-bar.js' );
+$GLOBALS['avsn_page']  = '<html><head><script src="https://avtest.test/astravita-bar.js" defer></script></head><body>x</body></html>';
+$GLOBALS['avsn_pages'] = array();
 $gh   = array(); // github.io URL => [status, location].
 $cf   = array( array( 'id' => 'keep1', 'type' => 'A', 'name' => 'avtest.test', 'content' => '1.2.3.4' ), array( 'id' => 'keep2', 'type' => 'TXT', 'name' => 'cfuser.avtest.test', 'content' => 'x' ) );
 $host = array( array( 'name' => '@', 'type' => 'A', 'records' => array( array( 'content' => '1.2.3.4' ) ) ), array( 'name' => 'mx', 'type' => 'CNAME', 'records' => array( array( 'content' => 'mail.x.' ) ) ) );
@@ -30,6 +33,11 @@ $sent = array();
 add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$gh, &$cf, &$host, &$down, &$sent ) {
 	$reply = static fn( int $c, $body = '', array $h = array() ) => array( 'headers' => $h, 'body' => is_string( $body ) ? $body : wp_json_encode( $body ), 'response' => array( 'code' => $c, 'message' => '' ), 'cookies' => array(), 'filename' => null );
 	$h     = wp_parse_url( $url, PHP_URL_HOST );
+	if ( 'raw.githubusercontent.com' === $h || str_ends_with( $h, '.avtest.test' ) ) { // A repo's files, or a connected live page.
+		$GLOBALS['avsn_pages_asked'][] = $url;
+		$a = $GLOBALS['avsn_pages'][ $url ] ?? ( str_contains( $url, '/index.html' ) || str_ends_with( $h, '.avtest.test' ) ? $GLOBALS['avsn_page'] : 404 );
+		return is_int( $a ) ? ( $a ? $reply( $a ) : new WP_Error( 'x', 'timeout' ) ) : $reply( 200, $a );
+	}
 	if ( str_ends_with( $h, '.github.io' ) ) {
 		$a = $gh[ $url ] ?? array( 404, '' );
 		return 0 === $a[0] ? new WP_Error( 'x', 'timeout' ) : $reply( $a[0], '', $a[1] ? array( 'location' => $a[1] ) : array() );
@@ -44,7 +52,7 @@ add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$gh
 			return $reply( 200, array( 'success' => true, 'result' => $cf ) ); // Ignores the filter on purpose.
 		}
 		if ( 'POST' === $args['method'] ) {
-			$cf[] = array( 'id' => 'new' . count( $cf ) ) + $body;
+			$cf[] = array( 'id' => uniqid( 'new' ) ) + $body;
 			return $reply( 200, array( 'success' => true, 'result' => array() ) );
 		}
 		$cf = array_values( array_filter( $cf, static fn( $r ) => basename( $url ) !== $r['id'] ) );
@@ -311,6 +319,75 @@ check( $modes(), 'profile,profile,github,github,github,github', 'only the two re
 check( AVSN_Switcher::disconnect( 'many3' ), true, 'admin disconnects a name' );
 check( array( row( 'many3' )->mode, row( 'many3' )->dns_status ), array( 'profile', 'none' ), 'it shows the profile' );
 
+/* ================================================================ 0.3: the menu code */
+$tag = '<script src="https://avtest.test/astravita-bar.js" defer></script>';
+foreach ( array(
+	"<head>$tag</head>"                                                        => true,
+	"<SCRIPT defer SRC='//avtest.test/astravita-bar.js?x=1'></SCRIPT>"         => true,
+	"<!-- $tag -->"                                                            => false,
+	'<p>&lt;script src="https://avtest.test/astravita-bar.js"&gt;</p>'         => false,
+	"<textarea>$tag</textarea>"                                                => false,
+	'<script type="text/plain" src="https://avtest.test/astravita-bar.js"></script>' => false,
+	'<script src="https://evil.test/astravita-bar.js"></script>'               => false,
+	'<script src="https://avtest.test.evil.com/astravita-bar.js"></script>'    => false,
+	'<script>var a = "https://avtest.test/astravita-bar.js"</script>'          => false,
+	''                                                                         => false,
+) as $html => $want ) {
+	check( AVSN_GitHub::has_menu( $html ), $want, 'menu code: ' . substr( $html, 0, 60 ) );
+}
+
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
+$n = fresh( 'menumember' );
+$gh['https://octo.github.io/menu/'] = array( 301, 'https://menumember.avtest.test/' );
+$raw  = 'https://raw.githubusercontent.com/octo/menu/main/index.html';
+$live = 'https://menumember.avtest.test/';
+$records = count( $cf );
+$GLOBALS['avsn_pages'] = array( $raw => '<html>no menu</html>' );
+check( code( AVSN_Switcher::to_github( $n, 'octo', 'menu' ) ), 'avsn_github_no_menu', 'no menu code: refused' );
+check( array( count( $cf ), row( 'menumember' )->mode, row( 'menumember' )->dns_status ), array( $records, 'profile', 'none' ), 'no menu code: DNS untouched' );
+$GLOBALS['avsn_pages'] = array( $raw => 0 );
+check( code( AVSN_Switcher::to_github( $n, 'octo', 'menu' ) ), 'avsn_github_unknown', 'repo cannot be read right now: try later' );
+$GLOBALS['avsn_pages'] = array( $raw => 404, 'https://raw.githubusercontent.com/octo/menu/main/_layouts/default.html' => "<html>$tag" );
+check( code( AVSN_Switcher::to_github( $n, 'octo', 'menu' ) ), true, 'menu code in a Jekyll layout counts' );
+check( array( count( $cf ), row( 'menumember' )->mode ), array( $records + 1, 'github' ), 'menu code found: connected' );
+$GLOBALS['avsn_pages'] = array();
+AVSN_Switcher::to_profile( $n );
+delete_site_transient( "avsn_rate_$n" );
+AVSN_Switcher::to_github( $n, 'octo', 'menu' );
+
+$day = static function () { global $wpdb; $wpdb->query( 'UPDATE ' . AVSN_Names::table() . " SET menu_checked = '2020-01-01 00:00:00'" ); $GLOBALS['avsn_pages_asked'] = array(); AVSN_Switcher::menu_day(); };
+$day();
+check( row( 'menumember' )->menu_fails, 0, 'midday: code still there' );
+check( in_array( $live, $GLOBALS['avsn_pages_asked'], true ), true, 'midday: the live page is read' );
+$asked = count( $GLOBALS['avsn_pages_asked'] );
+AVSN_Switcher::menu_day();
+check( count( $GLOBALS['avsn_pages_asked'] ), $asked, 'only once a day' );
+$GLOBALS['avsn_pages'] = array( $live => 0, $raw => 0 );
+$day();
+check( row( 'menumember' )->menu_fails, 0, 'page unreachable: nothing happens' );
+$GLOBALS['avsn_pages'] = array( $live => '<html>removed</html>', $raw => '<html>removed</html>' );
+$mails = array();
+$day();
+check( array( row( 'menumember' )->mode, row( 'menumember' )->menu_fails, $mails ), array( 'github', 1, array( 'menumember@example.org' ) ), 'code removed: first day a warning by email' );
+wp_set_current_user( $n );
+check( str_contains( AVSN_My_Site::shortcode(), 'menu code is missing' ), true, 'and on My Site' );
+wp_set_current_user( 0 );
+$GLOBALS['avsn_pages'] = array();
+$day();
+check( row( 'menumember' )->menu_fails, 0, 'code put back: warning gone' );
+$GLOBALS['avsn_pages'] = array( $live => '<html>removed</html>', $raw => '<html>removed</html>' );
+$day(); $day();
+check( array( row( 'menumember' )->mode, row( 'menumember' )->dns_status, count( $cf ) ), array( 'profile', 'none', $records ), 'still missing the next day: disconnected' );
+$GLOBALS['avsn_pages'] = array();
+$next = new DateTimeImmutable( '@' . AVSN_Switcher::next_midday() );
+check( array( $next->setTimezone( wp_timezone() )->format( 'H:i' ), $next->getTimestamp() > time() ), array( '12:00', true ), 'next check is at midday, site time' );
+add_filter( 'avsn_menu_url', '__return_empty_string', 20 );
+delete_site_transient( "avsn_rate_$n" );
+check( code( AVSN_Switcher::to_github( $n, 'octo', 'menu' ) ), 'avsn_no_menu_plugin', 'menu plugin missing: nobody can connect' );
+$day();
+check( row( 'many5' )->menu_fails, 0, 'menu plugin missing: nobody is blamed' );
+remove_filter( 'avsn_menu_url', '__return_empty_string', 20 );
+
 /* ---- nothing personal is kept ---- */
 wpmu_delete_user( $ids[4] );
 check( row( 'many4' ), null, 'deleted account: its row is gone too' );
@@ -321,6 +398,7 @@ foreach ( array( 5, 6 ) as $i ) { AVSN_Switcher::to_profile( $ids[ $i ] ); }
 wp_set_current_user( $r );
 set_site_transient( "avsn_msg_$r", array( 'ok' => false, 'code' => 'avsn_github_missing', 'text' => 'T', 'mode' => 'github', 'link' => '"><script>x</script>' ), 60 );
 $html = AVSN_My_Site::shortcode();
+check( str_contains( $html, 'astravita-bar.js' ), true, 'the line to paste is shown' );
 check( str_contains( $html, 'Under Branch choose main' ), true, 'steps say to use the main branch' );
 check( substr_count( $html, 'type="text"' ), 1, 'one field for the repository link' );
 check( str_contains( $html, 'aria-invalid="true"' ), true, 'wrong fields are marked for screen readers' );

@@ -92,6 +92,9 @@ final class AVSN_Network_Admin {
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Login cookies are shared with all subdomains, so browsers also send them to members\' GitHub pages. Limit them to the main site before opening GitHub sites to everyone (see the README).', 'astravita-sites-network' ); ?></p></div>
 			<?php endif; ?>
 
+			<?php if ( ! AVSN_GitHub::menu_url() ) : ?>
+				<div class="notice notice-warning"><p><?php esc_html_e( 'GitHub sites cannot be connected: the AstraVita menu plugin 0.3 or newer is not active.', 'astravita-sites-network' ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( self::checks_are_late() ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'The hourly checks have not run for over 3 hours. Check that WP-Cron works on the main site.', 'astravita-sites-network' ); ?></p></div>
 			<?php endif; ?>
@@ -122,7 +125,7 @@ final class AVSN_Network_Admin {
 					<td><?php echo esc_html( AVSN_Names::host( $row->name ) ); ?></td>
 					<td><?php echo esc_html( $modes[ $row->mode ] ?? $row->mode ); ?></td>
 					<td><?php echo esc_html( $row->gh_user ? $row->gh_user . '/' . ( $row->gh_repo ?: $row->gh_user . '.github.io' ) : '' ); ?></td>
-					<td><?php echo esc_html( $row->dns_status . ( $row->fails ? " ({$row->fails} failed)" : '' ) ); ?></td>
+					<td><?php echo esc_html( $row->dns_status . ( $row->fails ? " ({$row->fails} failed)" : '' ) . ( $row->menu_fails ? ', ' . __( 'menu missing', 'astravita-sites-network' ) : '' ) ); ?></td>
 					<td><?php echo esc_html( (string) $row->checked_at ); ?></td>
 					<td><?php echo esc_html( trim( $row->dns_error . ' ' . $row->note ) ); ?></td>
 					<td>

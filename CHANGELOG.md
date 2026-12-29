@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-12-30)
+
+- A GitHub page can only be connected when it has the AstraVita menu code. My Site shows the line to copy.
+- Every day at midday the plugin looks whether the code is still there: one day missing is an email, two days disconnects.
+
 ## 0.2.0 (2026-12-29)
 
 **Fixed**

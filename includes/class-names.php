@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AVSN_Names {
 
-	private const DB_VERSION = '2';
+	private const DB_VERSION = '3';
 
 	public static function init(): void {
 		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_install' ) );
@@ -45,6 +45,8 @@ final class AVSN_Names {
 			note text NOT NULL,
 			dns_error text NOT NULL,
 			checked_at datetime DEFAULT NULL,
+			menu_fails tinyint(3) unsigned NOT NULL DEFAULT 0,
+			menu_checked datetime DEFAULT NULL,
 			PRIMARY KEY  (name),
 			KEY user_id (user_id),
 			KEY dns_status (dns_status)
@@ -165,6 +167,13 @@ final class AVSN_Names {
 		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status = 'active' AND (fails > 0 OR checked_at IS NULL OR checked_at < %s) ORDER BY fails DESC, checked_at LIMIT %d", $before, $limit ) ) );
 	}
 
+	/** Connected names whose menu code was not looked at yet since $since (UTC). @return list<object> */
+	public static function menu_due( string $since, int $limit ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE dns_status = 'active' AND (menu_checked IS NULL OR menu_checked < %s) ORDER BY menu_checked LIMIT %d", $since, $limit ) ) );
+	}
+
 	/** @return array{0:list<object>,1:int} Rows of one page, and the total. */
 	public static function page( int $page, int $per_page, string $search = '' ): array {
 		global $wpdb;
@@ -181,6 +190,7 @@ final class AVSN_Names {
 		$row->site_id = (int) $row->site_id;
 		$row->fails   = (int) $row->fails;
 		$row->told    = (int) $row->told;
+		$row->menu_fails = (int) $row->menu_fails;
 		return $row;
 	}
 }

@@ -14,6 +14,7 @@ Switching away from WordPress hides the site and never deletes it.
 
 - WordPress Multisite with **subdomains**, PHP 8.2+
 - [AstraVita ID](https://github.com/kangarooo/astravita-id): only Smart-ID verified 16+ members can choose, and it creates the WordPress sites
+- [AstraVita menu](https://github.com/kangarooo/astravita-meta-menu) 0.3 or newer: GitHub pages must show it, so without it nobody can connect
 - A `*` DNS record and a wildcard certificate that point to the WordPress server. **Never point `*` to GitHub.**
 
 ## Setup
@@ -40,10 +41,13 @@ Switching away from WordPress hides the site and never deletes it.
 
 1. The member publishes the page from the `main` branch, sets `username.astravita.pro` as the custom domain in their repository (Settings → Pages) and pastes the repository link into My Site. The browser address, a clone link, `user/repo` and the `github.io` address all work.
 2. The plugin opens `their-user.github.io/repo/`. GitHub forwards it to the custom domain, and only the repo's owner can set that, so the forward proves the page is theirs.
-3. Only then is the CNAME added. The WordPress site stays visible until the record exists.
-4. Every connected page is checked about every 6 hours. After two failed checks an hour apart the record is removed, so nobody else can claim the name. If GitHub can't be reached, or most pages fail at once, nothing changes and the network admin gets an email.
+3. The plugin looks for the AstraVita menu code in the `main` branch of the public repo: `index.html`, or for Jekyll `_layouts/default.html` and `_includes/head.html`.
+4. Only then is the CNAME added. The WordPress site stays visible until the record exists.
+5. Every connected page is checked about every 6 hours. After two failed checks an hour apart the record is removed, so nobody else can claim the name. If GitHub can't be reached, or most pages fail at once, nothing changes and the network admin gets an email.
 
-The plugin only adds a record when the name has none, and only deletes a CNAME that still points to the expected GitHub address. Deleting an account, marking it as spam or withdrawing its verification also removes its record. A deleted account's row is deleted once its record is gone.
+The plugin only adds a record when the name has none, and only deletes a CNAME that still points to the expected GitHub address. Every day at midday (time zone of the main site) the plugin looks whether the live start page still has the menu code. Missing: the member gets an email. Still missing the next day: the name is disconnected and shows the profile. If the page can't be read, nothing changes.
+
+Deleting an account, marking it as spam or withdrawing its verification also removes its record. A deleted account's row is deleted once its record is gone.
 
 Only one change per name runs at a time, and each member gets ten GitHub tries in 10 minutes.
 
@@ -62,6 +66,7 @@ English and Latvian. After changing texts, update the files in `languages/`.
 ```php
 add_filter( 'avsn_may_choose', fn( $ok, $user_id ) => $ok, 10, 2 );
 add_filter( 'avsn_reserved_names', fn( $names ) => $names );
+add_filter( 'avsn_menu_url', fn( $url ) => $url ); // Script that must be on a GitHub page.
 add_filter( 'avsn_profile_url', fn( $url, $user ) => $url, 10, 2 );
 ```
 

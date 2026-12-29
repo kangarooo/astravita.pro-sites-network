@@ -58,6 +58,69 @@ final class AVSN_GitHub {
 		return 'https://' . self::target( $user ) . '/' . ( '' === $repo ? '' : rawurlencode( $repo ) . '/' );
 	}
 
+	/* ------------------------------------------------------- the menu code */
+
+	/** Address of the AstraVita menu script; empty when the menu plugin is missing or too old. */
+	public static function menu_url(): string {
+		return (string) apply_filters( 'avsn_menu_url', class_exists( 'AVTP_Embed' ) ? AVTP_Embed::url() : '' );
+	}
+
+	/** The line members paste into their page. */
+	public static function menu_code(): string {
+		return class_exists( 'AVTP_Embed' ) ? AVTP_Embed::code() : '<script src="' . esc_url( self::menu_url() ) . '" defer></script>';
+	}
+
+	/** Whether this HTML really loads the menu: a comment or an example in the text doesn't count. */
+	public static function has_menu( string $html ): bool {
+		$want = wp_parse_url( self::menu_url() );
+		$tags = new WP_HTML_Tag_Processor( $html );
+		while ( $want && $tags->next_tag( 'script' ) ) {
+			$type = strtolower( trim( (string) $tags->get_attribute( 'type' ) ) );
+			$src  = wp_parse_url( trim( (string) $tags->get_attribute( 'src' ) ) );
+			if ( in_array( $type, array( '', 'text/javascript', 'application/javascript', 'module' ), true )
+				&& strtolower( $src['host'] ?? '' ) === ( $want['host'] ?? '' ) && ( $src['path'] ?? '' ) === ( $want['path'] ?? '' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Looks for the menu code. A connected page is read as visitors see it. Before
+	 * that (or when it can't be read) we read the repo's main branch: its start page
+	 * or, for Jekyll sites, the layout around it.
+	 *
+	 * @return string ok | no_menu | unknown (nothing could be read: decide nothing).
+	 */
+	public static function check_menu( string $user, string $repo, string $live_host = '' ): string {
+		if ( $live_host ) {
+			$page = self::read( "https://$live_host/" ) ?? self::read( "http://$live_host/" );
+			if ( is_string( $page ) ) {
+				return self::has_menu( $page ) ? 'ok' : 'no_menu';
+			}
+		}
+		$base = 'https://raw.githubusercontent.com/' . $user . '/' . rawurlencode( '' === $repo ? self::target( $user ) : $repo ) . '/main/';
+		$down = false;
+		foreach ( array( 'index.html', '_layouts/default.html', '_includes/head.html' ) as $file ) {
+			$page = self::read( $base . $file );
+			if ( is_string( $page ) && self::has_menu( $page ) ) {
+				return 'ok';
+			}
+			$down = $down || null === $page;
+		}
+		return $down ? 'unknown' : 'no_menu';
+	}
+
+	/** @return string|false|null The text; false = there is no such file; null = it could not be read now. */
+	private static function read( string $url ): string|false|null {
+		$response = wp_safe_remote_get( $url, array( 'timeout' => 10, 'redirection' => 2, 'limit_response_size' => MB_IN_BYTES ) );
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		return 200 === $code ? wp_remote_retrieve_body( $response ) : ( 404 === $code ? false : null );
+	}
+
 	/** @return string ok | not_set | missing | unknown (GitHub could not be reached: decide nothing). */
 	public static function check( string $user, string $repo, string $host ): string {
 		$response = wp_safe_remote_get(

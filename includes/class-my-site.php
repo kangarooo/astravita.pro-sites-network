@@ -189,6 +189,8 @@ final class AVSN_My_Site {
 				<p class="avsn-msg"><?php esc_html_e( 'We found your GitHub page. Your address will be connected soon; until then it shows the same page as before.', 'astravita-sites-network' ); ?></p>
 			<?php elseif ( 'removing' === $row->dns_status && ! $failed ) : ?>
 				<p class="avsn-msg"><?php esc_html_e( 'We are disconnecting GitHub. Your address may show the GitHub page a little longer.', 'astravita-sites-network' ); ?></p>
+			<?php elseif ( 'active' === $row->dns_status && $row->menu_fails && ! $msg ) : ?>
+				<p class="avsn-msg is-error"><?php echo esc_html( AVSN_Switcher::menu_missing_text() ); ?></p>
 			<?php elseif ( 'none' === $row->dns_status && $row->note && ! $msg ) : ?>
 				<p class="avsn-msg is-error"><?php echo esc_html( $row->note ); ?></p>
 			<?php endif; ?>
@@ -227,14 +229,20 @@ final class AVSN_My_Site {
 						<p><?php esc_html_e( 'Your own GitHub Pages site, shown at this address.', 'astravita-sites-network' ); ?></p>
 						<div class="avsn-more">
 							<ol>
+								<li>
+									<?php esc_html_e( 'Add the AstraVita menu to your page: paste this line into the head of index.html. On other pages too, if you want the menu there.', 'astravita-sites-network' ); ?>
+									<code class="avsn-code"><?php echo esc_html( AVSN_GitHub::menu_code() ); ?></code>
+									<button type="button" class="button button-small" data-avsn-copy="<?php echo esc_attr( AVSN_GitHub::menu_code() ); ?>" data-avsn-done="<?php esc_attr_e( 'Copied', 'astravita-sites-network' ); ?>" hidden><?php esc_html_e( 'Copy', 'astravita-sites-network' ); ?></button>
+								</li>
 								<li><?php esc_html_e( 'In your GitHub repository open Settings → Pages.', 'astravita-sites-network' ); ?><?php if ( $pages ) : ?> <a href="<?php echo esc_url( $pages ); ?>"><?php esc_html_e( 'Open it on GitHub', 'astravita-sites-network' ); ?></a><?php endif; ?></li>
-								<li><?php esc_html_e( 'Under Branch choose main and / (root), then save. Your page must be in the main branch.', 'astravita-sites-network' ); ?></li>
+								<li><?php esc_html_e( 'Under Branch choose main and / (root), then save. Your page must be in the main branch, and the repository must be public.', 'astravita-sites-network' ); ?></li>
 								<li><?php esc_html_e( 'Under Custom domain enter this address and save:', 'astravita-sites-network' ); ?> <code><?php echo esc_html( $host ); ?></code> <button type="button" class="button button-small" data-avsn-copy="<?php echo esc_attr( $host ); ?>" data-avsn-done="<?php esc_attr_e( 'Copied', 'astravita-sites-network' ); ?>" hidden><?php esc_html_e( 'Copy', 'astravita-sites-network' ); ?></button></li>
 								<li><?php esc_html_e( 'Paste the repository link below and press Save. We check your page and connect it.', 'astravita-sites-network' ); ?></li>
 								<li><?php esc_html_e( 'Later, when GitHub allows it, tick Enforce HTTPS there.', 'astravita-sites-network' ); ?></li>
 							</ol>
 							<label for="avsn-gh-link"><?php esc_html_e( 'Repository link', 'astravita-sites-network' ); ?></label>
 							<input id="avsn-gh-link" name="gh_link" type="text" inputmode="url" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://github.com/anna/my-site" value="<?php echo esc_attr( $link ); ?>"<?php echo $bad ? ' aria-invalid="true" aria-describedby="avsn-msg"' : ''; ?>>
+							<p><?php esc_html_e( 'Keep the menu code on your page. We look for it every day at midday.', 'astravita-sites-network' ); ?></p>
 						</div>
 					</div>
 					<?php endif; ?>

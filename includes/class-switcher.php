@@ -9,6 +9,7 @@ final class AVSN_Switcher {
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'schedule' ) );
 		add_action( 'avsn_tick', array( __CLASS__, 'tick' ) );
+		add_action( 'avsn_menu_day', array( __CLASS__, 'menu_day' ) );
 		add_action( 'avid_member_site_created', array( __CLASS__, 'site_created' ), 10, 2 );
 		add_action( 'wp_uninitialize_site', array( __CLASS__, 'site_deleted' ) );
 		add_action( 'unarchive_blog', array( __CLASS__, 'forget_hidden' ) );
@@ -19,6 +20,9 @@ final class AVSN_Switcher {
 	public static function schedule(): void {
 		if ( is_main_site() && ! wp_next_scheduled( 'avsn_tick' ) ) {
 			wp_schedule_event( time() + MINUTE_IN_SECONDS, 'hourly', 'avsn_tick' );
+		}
+		if ( is_main_site() && ! wp_next_scheduled( 'avsn_menu_day' ) ) {
+			wp_schedule_single_event( self::next_midday(), 'avsn_menu_day' );
 		}
 	}
 
@@ -125,6 +129,13 @@ final class AVSN_Switcher {
 		if ( $error ) {
 			return $error;
 		}
+		if ( ! AVSN_GitHub::menu_url() ) {
+			return new WP_Error( 'avsn_no_menu_plugin', __( 'GitHub sites cannot be connected right now. Please contact support.', 'astravita-sites-network' ) );
+		}
+		$error = self::github_error( AVSN_GitHub::check_menu( $gh_user, $gh_repo ), $host );
+		if ( $error ) {
+			return $error;
+		}
 		$target = AVSN_GitHub::target( $gh_user );
 		if ( 'none' !== $row->dns_status && $row->dns_target !== $target && ! self::release_dns( $row->name ) ) {
 			return new WP_Error( 'avsn_wait', __( 'Your previous GitHub address is still being removed. Please try again later.', 'astravita-sites-network' ) );
@@ -139,6 +150,7 @@ final class AVSN_Switcher {
 				'dns_status' => 'active' === $before->dns_status ? 'active' : 'adding',
 				'told'       => 'adding' === $before->dns_status ? $before->told : 0,
 				'fails'      => 0,
+				'menu_fails' => 0,
 				'note'       => '',
 				'checked_at' => gmdate( 'Y-m-d H:i:s' ),
 			)
@@ -240,6 +252,7 @@ final class AVSN_Switcher {
 			/* translators: %s: address such as anna.astravita.pro */
 			'not_set' => sprintf( __( 'We found your page, but its custom domain is not %s yet. In the repository open Settings → Pages, set it there and save, then try again.', 'astravita-sites-network' ), $host ),
 			'missing' => __( 'We found no GitHub Pages site for this repository. Check the link, and that Pages is switched on in the repository.', 'astravita-sites-network' ),
+			'no_menu' => __( 'Your page does not have the AstraVita menu code yet. Copy the line below into the head of index.html in the main branch, save it on GitHub, then try again.', 'astravita-sites-network' ),
 			'unknown' => __( 'GitHub could not be reached. Please try again in a few minutes.', 'astravita-sites-network' ),
 		);
 		return isset( $messages[ $status ] ) ? new WP_Error( 'avsn_github_' . $status, $messages[ $status ] ) : null;
@@ -379,6 +392,65 @@ final class AVSN_Switcher {
 		AVSN_Names::unlock( '*tick*' );
 	}
 
+	public static function next_midday(): int {
+		$noon = new DateTimeImmutable( 'today 12:00', wp_timezone() );
+		return ( $noon->getTimestamp() > time() ? $noon : $noon->modify( '+1 day' ) )->getTimestamp();
+	}
+
+	/**
+	 * Once a day at midday: do the connected pages still have the menu code?
+	 * Missing one day: the member gets an email. Missing the next day too: disconnected.
+	 */
+	public static function menu_day(): void {
+		if ( ! AVSN_GitHub::menu_url() || ! AVSN_Names::lock( '*menu*' ) ) {
+			return;
+		}
+		$until   = time() + 45;
+		$since   = gmdate( 'Y-m-d H:i:s', time() - 12 * HOUR_IN_SECONDS );
+		$results = array();
+		foreach ( AVSN_Names::menu_due( $since, 200 ) as $row ) {
+			if ( time() < $until ) {
+				$results[] = array( $row, AVSN_GitHub::check_menu( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) ) );
+			}
+		}
+		$bad = count( array_filter( $results, static fn( $r ) => 'no_menu' === $r[1] ) );
+		if ( $bad >= 5 && $bad > AVSN_Names::count_dns( 'active' ) / 2 ) { // Most at once: our menu address probably changed.
+			foreach ( $results as list( $row ) ) {
+				AVSN_Names::save( $row->name, array( 'menu_checked' => gmdate( 'Y-m-d H:i:s' ) ) );
+			}
+			self::outage( array(), $bad );
+		} else {
+			foreach ( $results as list( $row, $status ) ) {
+				self::with_name( $row, static fn( object $row ) => self::menu_result( $row, $status ) );
+			}
+		}
+		if ( AVSN_Names::menu_due( $since, 1 ) ) { // More pages than fit in one run.
+			wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, 'avsn_menu_day' );
+		}
+		AVSN_Names::unlock( '*menu*' );
+	}
+
+	private static function menu_result( object $row, string $status ): void {
+		$data = array( 'menu_checked' => gmdate( 'Y-m-d H:i:s' ) );
+		if ( 'unknown' !== $status ) {
+			$data['menu_fails'] = 'ok' === $status ? 0 : $row->menu_fails + 1;
+		}
+		AVSN_Names::save( $row->name, $data );
+		$fails = $data['menu_fails'] ?? 0;
+		if ( 1 === $fails ) {
+			$user = get_userdata( $row->user_id );
+			if ( $user ) {
+				wp_mail( $user->user_email, AVSN_Names::host( $row->name ), self::menu_missing_text() . "\n\n" . AVSN_GitHub::menu_code() . "\n\n" . AVSN_My_Site::url( $row->user_id ) );
+			}
+		} elseif ( $fails > 1 ) {
+			self::take_off( $row, __( 'Your GitHub page was disconnected because the AstraVita menu code was missing for two days. Put it back and connect again.', 'astravita-sites-network' ) );
+		}
+	}
+
+	public static function menu_missing_text(): string {
+		return __( 'The AstraVita menu code is missing from your GitHub page. Put it back before midday tomorrow, or your address will show your profile again.', 'astravita-sites-network' );
+	}
+
 	/** Runs $do on the current row, unless someone is changing the name or already has. */
 	private static function with_name( object $row, callable $do ): void {
 		if ( ! AVSN_Names::lock( $row->name ) ) {
@@ -395,7 +467,7 @@ final class AVSN_Switcher {
 		AVSN_Names::save( $row->name, array( 'checked_at' => gmdate( 'Y-m-d H:i:s' ) ) );
 		if ( self::lost_permission( $row ) ) {
 			self::release_dns( $row->name );
-		} elseif ( 'ok' === AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) ) ) {
+		} elseif ( 'ok' === AVSN_GitHub::check( $row->gh_user, $row->gh_repo, AVSN_Names::host( $row->name ) ) && 'ok' === AVSN_GitHub::check_menu( $row->gh_user, $row->gh_repo ) ) {
 			self::finish_github( $row->name );
 		}
 	}
