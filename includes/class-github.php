@@ -10,6 +10,32 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AVSN_GitHub {
 
+	/**
+	 * Reads one pasted repository link: the browser address, a clone link, user/repo
+	 * or the github.io address.
+	 *
+	 * @return array{0:string,1:string}|null User and repo; an empty repo is user.github.io.
+	 */
+	public static function from_link( string $link ): ?array {
+		$link = (string) preg_replace( '~^(https?://|ssh://git@|git@)~i', '', trim( $link ) );
+		$link = (string) preg_replace( '~[?#].*$~s', '', $link );
+		if ( preg_match( '~^(?:(?:www\.)?github\.com[/:])?([^/:@.]+)/([^/]+)(?:/.*)?$~iD', $link, $m ) ) {
+			$repo = (string) preg_replace( '/\.git$/i', '', $m[2] );
+		} elseif ( preg_match( '~^([^/:@.]+)\.github\.io(?:/([^/]*)(?:/.*)?)?$~iD', $link, $m ) ) {
+			$repo = $m[2] ?? '';
+		} else {
+			return null;
+		}
+		$user = self::clean_user( $m[1] );
+		$repo = $user ? self::clean_repo( $repo, $user ) : null;
+		return null === $repo ? null : array( $user, $repo );
+	}
+
+	/** The link as members see it. */
+	public static function link( string $user, string $repo ): string {
+		return '' === $user ? '' : 'https://github.com/' . $user . '/' . ( '' === $repo ? self::target( $user ) : $repo );
+	}
+
 	public static function clean_user( string $user ): string {
 		$user = strtolower( trim( $user ) );
 		return preg_match( '/^[a-z0-9](?:-?[a-z0-9]){0,38}$/D', $user ) ? $user : '';

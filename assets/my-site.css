@@ -10,7 +10,7 @@
 .avsn-more ol{margin:0 0 1rem 1.25rem;padding:0}
 .avsn-more li{margin-bottom:.35rem}
 .avsn-more>label{display:block;font-weight:600;margin:.75rem 0 .25rem}
-.avsn-more input[type=text],.avsn-more select{width:100%;max-width:22rem;box-sizing:border-box}
+.avsn-more input[type=text],.avsn-more select{width:100%;max-width:30rem;box-sizing:border-box}
 .avsn-msg{border-left:4px solid #2271b1;background:#f0f6fc;color:#1d2327;padding:.65rem .9rem;margin:1rem 0}
 .avsn-msg.is-ok{border-color:#00a32a;background:#edfaef}
 .avsn-msg.is-error{border-color:#d63638;background:#fcf0f1}
@@ -19,10 +19,10 @@
 .avsn button[type=submit]{min-height:44px;min-width:7rem}
 .avsn-msg:focus{outline:2px solid #2271b1;outline-offset:2px}
 .avsn [hidden]{display:none!important}
-.avsn-now a{text-decoration:underline}
+.avsn a{text-decoration:underline}
 .avsn-more input[type=text],.avsn-more select{min-height:40px;padding:.4rem .6rem;font:inherit;border:1px solid #8c8f94;border-radius:4px;background:#fff;color:#1d2327}
 .avsn-more input[aria-invalid=true]{border-color:#d63638}
-.avsn button[type=submit]{padding:.5rem 1.25rem;border:0;border-radius:4px;background:#2271b1;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-.avsn button[type=submit]:hover{background:#135e96;color:#fff}
+.avsn form button.button[type=submit]{padding:.5rem 1.25rem;border:0!important;border-radius:4px;background:#2271b1!important;color:#fff!important;font:inherit;font-weight:600;cursor:pointer}
+.avsn form button.button[type=submit]:hover{background:#135e96!important}
 .avsn button[type=submit]:focus-visible{outline:2px solid #1d2327;outline-offset:2px}
 .avsn button[type=submit]:disabled{opacity:.6;cursor:progress}

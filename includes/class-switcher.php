@@ -239,7 +239,7 @@ final class AVSN_Switcher {
 		$messages = array(
 			/* translators: %s: address such as anna.astravita.pro */
 			'not_set' => sprintf( __( 'We found your page, but its custom domain is not %s yet. In the repository open Settings → Pages, set it there and save, then try again.', 'astravita-sites-network' ), $host ),
-			'missing' => __( 'We found no GitHub Pages site with these names. Check the spelling, and that Pages is switched on in the repository.', 'astravita-sites-network' ),
+			'missing' => __( 'We found no GitHub Pages site for this repository. Check the link, and that Pages is switched on in the repository.', 'astravita-sites-network' ),
 			'unknown' => __( 'GitHub could not be reached. Please try again in a few minutes.', 'astravita-sites-network' ),
 		);
 		return isset( $messages[ $status ] ) ? new WP_Error( 'avsn_github_' . $status, $messages[ $status ] ) : null;

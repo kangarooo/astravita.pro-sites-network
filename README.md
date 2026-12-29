@@ -38,7 +38,7 @@ Switching away from WordPress hides the site and never deletes it.
 
 ## How GitHub is connected
 
-1. The member sets `username.astravita.pro` as the custom domain in their repository (Settings → Pages).
+1. The member publishes the page from the `main` branch, sets `username.astravita.pro` as the custom domain in their repository (Settings → Pages) and pastes the repository link into My Site. The browser address, a clone link, `user/repo` and the `github.io` address all work.
 2. The plugin opens `their-user.github.io/repo/`. GitHub forwards it to the custom domain, and only the repo's owner can set that, so the forward proves the page is theirs.
 3. Only then is the CNAME added. The WordPress site stays visible until the record exists.
 4. Every connected page is checked about every 6 hours. After two failed checks an hour apart the record is removed, so nobody else can claim the name. If GitHub can't be reached, or most pages fail at once, nothing changes and the network admin gets an email.

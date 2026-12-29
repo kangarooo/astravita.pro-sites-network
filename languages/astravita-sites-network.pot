@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T18:41:16+00:00\n"
+"POT-Creation-Date: 2026-12-29T18:44:34+00:00\n"
 "Project-Id-Version: AstraVita Sites Network 0.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/astravita.pro-sites-network\n"
 "X-Domain: astravita-sites-network\n"
@@ -49,7 +49,7 @@ msgstr ""
 #: includes/class-my-site.php:19
 #: includes/class-my-site.php:30
 #: includes/class-my-site.php:60
-#: includes/class-my-site.php:126
+#: includes/class-my-site.php:132
 msgid "My Site"
 msgstr ""
 
@@ -58,127 +58,127 @@ msgid "Please choose what your address shows."
 msgstr ""
 
 #: includes/class-my-site.php:114
-#: includes/class-my-site.php:183
+msgid "This is not a repository link. Copy it from your browser on GitHub, for example https://github.com/anna/my-site"
+msgstr ""
+
+#: includes/class-my-site.php:120
+#: includes/class-my-site.php:189
 msgid "We found your GitHub page. Your address will be connected soon; until then it shows the same page as before."
 msgstr ""
 
-#: includes/class-my-site.php:117
+#: includes/class-my-site.php:123
 msgid "Done. Your address shows your profile."
 msgstr ""
 
-#: includes/class-my-site.php:118
+#: includes/class-my-site.php:124
 msgid "Done. Your address shows your WordPress site."
 msgstr ""
 
-#: includes/class-my-site.php:119
+#: includes/class-my-site.php:125
 msgid "Connected. It can take up to an hour until everyone sees your GitHub page and it opens with https."
 msgstr ""
 
-#: includes/class-my-site.php:140
+#: includes/class-my-site.php:146
 msgid "Log in to choose your site."
 msgstr ""
 
-#: includes/class-my-site.php:143
+#: includes/class-my-site.php:149
 #: includes/class-switcher.php:251
 msgid "Only Smart-ID verified members (16+) can choose a site."
 msgstr ""
 
-#: includes/class-my-site.php:147
+#: includes/class-my-site.php:153
 #: includes/class-switcher.php:255
 msgid "Your username cannot be used as a web address."
 msgstr ""
 
-#: includes/class-my-site.php:159
+#: includes/class-my-site.php:164
 msgid "Profile"
 msgstr ""
 
-#: includes/class-my-site.php:160
+#: includes/class-my-site.php:165
 msgid "WordPress site"
 msgstr ""
 
-#: includes/class-my-site.php:161
+#: includes/class-my-site.php:166
 msgid "GitHub site"
 msgstr ""
 
 #. translators: %s: Profile, WordPress site or GitHub site
-#: includes/class-my-site.php:178
+#: includes/class-my-site.php:184
 #, php-format
 msgid "shows: %s"
 msgstr ""
 
-#: includes/class-my-site.php:185
+#: includes/class-my-site.php:191
 msgid "We are disconnecting GitHub. Your address may show the GitHub page a little longer."
 msgstr ""
 
-#: includes/class-my-site.php:194
+#: includes/class-my-site.php:200
 msgid "What should your address show?"
 msgstr ""
 
-#: includes/class-my-site.php:198
+#: includes/class-my-site.php:204
 msgid "Visitors go to your AstraVita profile."
 msgstr ""
 
-#: includes/class-my-site.php:203
+#: includes/class-my-site.php:209
 msgid "Your WordPress site. If you switch away it is hidden, not deleted."
 msgstr ""
 
-#: includes/class-my-site.php:203
+#: includes/class-my-site.php:209
 msgid "We make a WordPress site for you. Choose how it looks; you can change it later."
 msgstr ""
 
-#: includes/class-my-site.php:206
+#: includes/class-my-site.php:212
 msgid "Theme"
 msgstr ""
 
-#: includes/class-my-site.php:214
+#: includes/class-my-site.php:220
 msgid "Open the dashboard"
 msgstr ""
 
-#: includes/class-my-site.php:221
+#: includes/class-my-site.php:227
 msgid "Your own GitHub Pages site, shown at this address."
 msgstr ""
 
-#: includes/class-my-site.php:224
+#: includes/class-my-site.php:230
 msgid "In your GitHub repository open Settings → Pages."
 msgstr ""
 
-#: includes/class-my-site.php:224
+#: includes/class-my-site.php:230
 msgid "Open it on GitHub"
 msgstr ""
 
-#: includes/class-my-site.php:225
+#: includes/class-my-site.php:231
+msgid "Under Branch choose main and / (root), then save. Your page must be in the main branch."
+msgstr ""
+
+#: includes/class-my-site.php:232
 msgid "Under Custom domain enter this address and save:"
 msgstr ""
 
-#: includes/class-my-site.php:225
+#: includes/class-my-site.php:232
 msgid "Copied"
 msgstr ""
 
-#: includes/class-my-site.php:225
+#: includes/class-my-site.php:232
 msgid "Copy"
 msgstr ""
 
-#: includes/class-my-site.php:226
-msgid "Fill in the fields below and press Save. We check your page and connect it."
+#: includes/class-my-site.php:233
+msgid "Paste the repository link below and press Save. We check your page and connect it."
 msgstr ""
 
-#: includes/class-my-site.php:227
+#: includes/class-my-site.php:234
 msgid "Later, when GitHub allows it, tick Enforce HTTPS there."
 msgstr ""
 
-#: includes/class-my-site.php:229
-msgid "GitHub username or organisation"
+#: includes/class-my-site.php:236
+msgid "Repository link"
 msgstr ""
 
-#: includes/class-my-site.php:231
-msgid "Repository name"
-msgstr ""
-
-#: includes/class-my-site.php:233
-msgid "Leave empty if it is username.github.io."
-msgstr ""
-
-#: includes/class-my-site.php:238
+#: includes/class-my-site.php:242
 msgid "Save"
 msgstr ""
 
@@ -393,7 +393,7 @@ msgid "We found your page, but its custom domain is not %s yet. In the repositor
 msgstr ""
 
 #: includes/class-switcher.php:242
-msgid "We found no GitHub Pages site with these names. Check the spelling, and that Pages is switched on in the repository."
+msgid "We found no GitHub Pages site for this repository. Check the link, and that Pages is switched on in the repository."
 msgstr ""
 
 #: includes/class-switcher.php:243

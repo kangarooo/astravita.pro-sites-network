@@ -92,7 +92,7 @@ final class AVSN_My_Site {
 		$result  = match ( $mode ) {
 			'profile'   => AVSN_Switcher::to_profile( $user_id ),
 			'wordpress' => AVSN_Switcher::to_wordpress( $user_id, $field( 'theme' ) ),
-			'github'    => AVSN_Switcher::to_github( $user_id, $field( 'gh_user' ), $field( 'gh_repo' ) ),
+			'github'    => self::connect( $user_id, $field( 'gh_link' ) ),
 			default     => new WP_Error( 'avsn_mode', __( 'Please choose what your address shows.', 'astravita-sites-network' ) ),
 		};
 		$message = array(
@@ -100,12 +100,18 @@ final class AVSN_My_Site {
 			'code' => is_wp_error( $result ) ? $result->get_error_code() : '',
 			'text' => is_wp_error( $result ) ? $result->get_error_message() : self::done_text( $user_id ),
 			'mode' => $mode,
-			'user' => $field( 'gh_user' ),
-			'repo' => $field( 'gh_repo' ),
+			'link' => $field( 'gh_link' ),
 		);
 		set_site_transient( 'avsn_msg_' . $user_id, $message, MINUTE_IN_SECONDS );
 		wp_safe_redirect( wp_get_referer() ?: self::url() );
 		exit;
+	}
+
+	private static function connect( int $user_id, string $link ): true|WP_Error {
+		$parts = AVSN_GitHub::from_link( $link );
+		return $parts
+			? AVSN_Switcher::to_github( $user_id, $parts[0], $parts[1] )
+			: new WP_Error( 'avsn_input', __( 'This is not a repository link. Copy it from your browser on GitHub, for example https://github.com/anna/my-site', 'astravita-sites-network' ) );
 	}
 
 	private static function done_text( int $user_id ): string {
@@ -153,8 +159,7 @@ final class AVSN_My_Site {
 		$host    = AVSN_Names::host( $row->name );
 		$waiting = 'adding' === $row->dns_status;
 		$chosen  = $failed && in_array( $msg['mode'], array( 'profile', 'wordpress', 'github' ), true ) ? $msg['mode'] : ( $waiting ? 'github' : $row->mode );
-		$gh_user = $failed && 'github' === $msg['mode'] ? $msg['user'] : $row->gh_user;
-		$gh_repo = $failed && 'github' === $msg['mode'] ? $msg['repo'] : $row->gh_repo;
+		$link    = $failed && 'github' === $msg['mode'] ? $msg['link'] : AVSN_GitHub::link( $row->gh_user, $row->gh_repo );
 		$labels  = array(
 			'profile'   => __( 'Profile', 'astravita-sites-network' ),
 			'wordpress' => __( 'WordPress site', 'astravita-sites-network' ),
@@ -162,7 +167,8 @@ final class AVSN_My_Site {
 		);
 		$github  = AVSN_Settings::github_open( $user_id ) || 'github' === $row->mode;
 		$bad     = $failed && ( 'avsn_input' === $msg['code'] || str_starts_with( $msg['code'], 'avsn_github_' ) );
-		$pages   = $gh_user && ! $bad ? 'https://github.com/' . $gh_user . '/' . ( $gh_repo ?: "$gh_user.github.io" ) . '/settings/pages' : '';
+		$repo    = AVSN_GitHub::from_link( $link );
+		$pages   = $repo ? AVSN_GitHub::link( ...$repo ) . '/settings/pages' : '';
 
 		ob_start();
 		?>
@@ -222,15 +228,13 @@ final class AVSN_My_Site {
 						<div class="avsn-more">
 							<ol>
 								<li><?php esc_html_e( 'In your GitHub repository open Settings → Pages.', 'astravita-sites-network' ); ?><?php if ( $pages ) : ?> <a href="<?php echo esc_url( $pages ); ?>"><?php esc_html_e( 'Open it on GitHub', 'astravita-sites-network' ); ?></a><?php endif; ?></li>
+								<li><?php esc_html_e( 'Under Branch choose main and / (root), then save. Your page must be in the main branch.', 'astravita-sites-network' ); ?></li>
 								<li><?php esc_html_e( 'Under Custom domain enter this address and save:', 'astravita-sites-network' ); ?> <code><?php echo esc_html( $host ); ?></code> <button type="button" class="button button-small" data-avsn-copy="<?php echo esc_attr( $host ); ?>" data-avsn-done="<?php esc_attr_e( 'Copied', 'astravita-sites-network' ); ?>" hidden><?php esc_html_e( 'Copy', 'astravita-sites-network' ); ?></button></li>
-								<li><?php esc_html_e( 'Fill in the fields below and press Save. We check your page and connect it.', 'astravita-sites-network' ); ?></li>
+								<li><?php esc_html_e( 'Paste the repository link below and press Save. We check your page and connect it.', 'astravita-sites-network' ); ?></li>
 								<li><?php esc_html_e( 'Later, when GitHub allows it, tick Enforce HTTPS there.', 'astravita-sites-network' ); ?></li>
 							</ol>
-							<label for="avsn-gh-user"><?php esc_html_e( 'GitHub username or organisation', 'astravita-sites-network' ); ?></label>
-							<input id="avsn-gh-user" name="gh_user" type="text" maxlength="39" autocomplete="off" autocapitalize="none" spellcheck="false" value="<?php echo esc_attr( $gh_user ); ?>"<?php echo $bad ? ' aria-invalid="true" aria-describedby="avsn-msg"' : ''; ?>>
-							<label for="avsn-gh-repo"><?php esc_html_e( 'Repository name', 'astravita-sites-network' ); ?></label>
-							<input id="avsn-gh-repo" name="gh_repo" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" value="<?php echo esc_attr( $gh_repo ); ?>" <?php echo $bad ? 'aria-invalid="true" aria-describedby="avsn-msg avsn-gh-repo-help"' : 'aria-describedby="avsn-gh-repo-help"'; ?>>
-							<p id="avsn-gh-repo-help"><?php esc_html_e( 'Leave empty if it is username.github.io.', 'astravita-sites-network' ); ?></p>
+							<label for="avsn-gh-link"><?php esc_html_e( 'Repository link', 'astravita-sites-network' ); ?></label>
+							<input id="avsn-gh-link" name="gh_link" type="text" inputmode="url" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://github.com/anna/my-site" value="<?php echo esc_attr( $link ); ?>"<?php echo $bad ? ' aria-invalid="true" aria-describedby="avsn-msg"' : ''; ?>>
 						</div>
 					</div>
 					<?php endif; ?>

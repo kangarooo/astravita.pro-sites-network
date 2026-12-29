@@ -91,6 +91,30 @@ foreach ( array( 'a/b', 'a.b', '-a', 'a@evil.com', 'a#', '' ) as $bad ) { check(
 check( AVSN_GitHub::clean_repo( '../x', 'a' ), null, 'repo with a path refused' );
 check( AVSN_GitHub::clean_repo( 'A.github.io', 'a' ), '', 'user.github.io means main site' );
 
+foreach ( array(
+	'https://github.com/Anna/my-site'                      => array( 'anna', 'my-site' ),
+	' https://github.com/anna/my-site/ '                   => array( 'anna', 'my-site' ),
+	'github.com/anna/my-site'                              => array( 'anna', 'my-site' ),
+	'http://www.github.com/anna/my-site.git'               => array( 'anna', 'my-site' ),
+	'https://github.com/anna/my-site/settings/pages?x=1#a' => array( 'anna', 'my-site' ),
+	'git@github.com:anna/my-site.git'                      => array( 'anna', 'my-site' ),
+	'anna/my-site'                                         => array( 'anna', 'my-site' ),
+	'https://github.com/anna/anna.github.io'               => array( 'anna', '' ),
+	'https://anna.github.io/my-site/'                      => array( 'anna', 'my-site' ),
+	'https://anna.github.io'                               => array( 'anna', '' ),
+	'https://github.com/anna'                              => null,
+	'anna'                                                 => null,
+	'https://evil.com/anna/my-site'                        => null,
+	'https://github.com.evil.com/anna/my-site'             => null,
+	'https://github.com@evil.com/anna/my-site'             => null,
+	'https://a.b.github.io/x'                              => null,
+	'https://github.com/anna/..'                           => null,
+	'javascript:alert(1)'                                  => null,
+	''                                                     => null,
+) as $in => $want ) {
+	check( AVSN_GitHub::from_link( $in ), $want, "link: $in" );
+}
+
 /* ---- profile and WordPress ---- */
 $set( array( 'provider' => 'manual' ) );
 $u = fresh( 'manualuser' );
@@ -295,8 +319,10 @@ foreach ( array( 5, 6 ) as $i ) { AVSN_Switcher::to_profile( $ids[ $i ] ); }
 
 /* ---- what the member reads ---- */
 wp_set_current_user( $r );
-set_site_transient( "avsn_msg_$r", array( 'ok' => false, 'code' => 'avsn_github_missing', 'text' => 'T', 'mode' => 'github', 'user' => 'octo', 'repo' => '"><script>x</script>' ), 60 );
+set_site_transient( "avsn_msg_$r", array( 'ok' => false, 'code' => 'avsn_github_missing', 'text' => 'T', 'mode' => 'github', 'link' => '"><script>x</script>' ), 60 );
 $html = AVSN_My_Site::shortcode();
+check( str_contains( $html, 'Under Branch choose main' ), true, 'steps say to use the main branch' );
+check( substr_count( $html, 'type="text"' ), 1, 'one field for the repository link' );
 check( str_contains( $html, 'aria-invalid="true"' ), true, 'wrong fields are marked for screen readers' );
 check( str_contains( $html, '<script>x' ), false, 'typed text is escaped' );
 switch_to_locale( 'lv' );

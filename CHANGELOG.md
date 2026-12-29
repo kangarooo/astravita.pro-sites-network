@@ -16,6 +16,7 @@
 - Addresses of reserved usernames such as `admin` no longer lead to a profile.
 
 **New**
+- One field for the repository link instead of separate username and repository fields.
 - My Site tab on the BuddyPress profile.
 - Latvian translation.
 - Admin: email and counter for waiting DNS changes, Disconnect button, warning when the hourly checks stop.
