@@ -30,7 +30,7 @@ Switching away from WordPress hides the site and never deletes it.
    define( 'AVSN_HOSTINGER_TOKEN', '...' );
    ```
 4. Choose who can connect GitHub: nobody, only network admins (default, for testing) or all verified members.
-5. Members find the page as a **My Site** tab on their BuddyPress profile, under **Profile → My Site** in the dashboard, in the AstraVita bar, or on any main-site page with `[astravita_my_site]`.
+5. Every BuddyPress profile has a **Sites** tab with that member's sites; members make their choice on their own. They also find it under **Profile → My Site** in the dashboard, in the AstraVita bar, or on any main-site page with `[astravita_my_site]`.
 
 ## Before opening GitHub sites to everyone
 

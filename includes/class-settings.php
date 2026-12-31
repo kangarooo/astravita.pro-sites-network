@@ -17,6 +17,7 @@ final class AVSN_Settings {
 			'cf_token'        => '',
 			'hostinger_token' => '',
 			'extra_reserved'  => '',
+			'testers'         => '', // Usernames that may use everything without Smart-ID.
 		);
 	}
 
@@ -52,6 +53,8 @@ final class AVSN_Settings {
 		}
 		$words                 = preg_split( '/[\s,]+/', strtolower( (string) ( $in['extra_reserved'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
 		$new['extra_reserved'] = implode( ', ', array_map( 'sanitize_key', $words ) );
+		$testers        = preg_split( '/[\s,]+/', strtolower( (string) ( $in['testers'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
+		$new['testers'] = implode( ', ', array_map( 'sanitize_user', $testers ) );
 		update_site_option( self::OPTION, $new );
 	}
 
@@ -60,12 +63,18 @@ final class AVSN_Settings {
 		return defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN && str_ends_with( '.' . self::domain(), '.' . ltrim( (string) COOKIE_DOMAIN, '.' ) );
 	}
 
+	/** Chosen by the network admin to try things out before Smart-ID or GitHub sites open for everyone. */
+	public static function is_tester( int $user_id ): bool {
+		$user = get_userdata( $user_id );
+		return $user && in_array( $user->user_login, preg_split( '/[\s,]+/', (string) self::get( 'testers' ), -1, PREG_SPLIT_NO_EMPTY ), true );
+	}
+
 	public static function github_open( int $user_id ): bool {
 		$who = self::get( 'allow_github' );
 		if ( 1 === $who ) { // Saved by 0.1.
 			$who = 'all';
 		}
-		return 'all' === $who || ( 'admins' === $who && is_super_admin( $user_id ) );
+		return 'all' === $who || ( 'admins' === $who && ( is_super_admin( $user_id ) || self::is_tester( $user_id ) ) );
 	}
 
 	/** @return list<string> */

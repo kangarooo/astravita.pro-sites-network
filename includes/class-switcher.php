@@ -29,7 +29,7 @@ final class AVSN_Switcher {
 	/** Same rule as AstraVita ID: Smart-ID verified 16+ members. */
 	public static function may_choose( int $user_id ): bool {
 		$user = get_userdata( $user_id );
-		$ok   = $user && empty( $user->spam ) && function_exists( 'avid_is_verified_adult' ) && avid_is_verified_adult( $user_id );
+		$ok   = $user && empty( $user->spam ) && ( AVSN_Settings::is_tester( $user_id ) || ( function_exists( 'avid_is_verified_adult' ) && avid_is_verified_adult( $user_id ) ) );
 		return (bool) apply_filters( 'avsn_may_choose', $ok, $user_id );
 	}
 
@@ -76,6 +76,9 @@ final class AVSN_Switcher {
 			}
 			if ( '' !== $theme && ! isset( self::themes()[ $theme ] ) ) {
 				return new WP_Error( 'avsn_theme', __( 'Please choose one of the listed themes.', 'astravita-sites-network' ) );
+			}
+			if ( false === AVSN_DNS::wildcard() ) {
+				return new WP_Error( 'avsn_no_wildcard', __( 'WordPress sites are not open yet. We are still preparing their addresses.', 'astravita-sites-network' ) );
 			}
 			$installing = wp_installing();
 			$site_id = AVID_Multisite::create_member_site( $row->user_id );
@@ -229,11 +232,37 @@ final class AVSN_Switcher {
 	/** Network admin takes a name off GitHub. */
 	public static function disconnect( string $name ): bool {
 		$row = AVSN_Names::get( $name );
-		if ( ! $row || 'none' === $row->dns_status || ! AVSN_Names::lock( $name, 15 ) ) {
+		if ( ! $row || in_array( $row->dns_status, array( 'none', 'external' ), true ) || ! AVSN_Names::lock( $name, 15 ) ) {
 			return false;
 		}
 		self::take_off( $row, __( 'An administrator disconnected your GitHub page. Your address shows your profile now.', 'astravita-sites-network' ) );
 		AVSN_Names::unlock( $name );
+		return true;
+	}
+
+	/** Puts an address that already works (its DNS made by hand) on a member's Sites tab, and reserves it. */
+	public static function add_external( string $name, string $login, string $link ): true|WP_Error {
+		$name = strtolower( trim( $name ) );
+		$user = get_user_by( 'login', trim( $login ) );
+		$repo = '' === trim( $link ) ? array( '', '' ) : AVSN_GitHub::from_link( $link );
+		if ( ! $user || ! $repo || ! preg_match( '/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/D', $name ) ) {
+			return new WP_Error( 'avsn_input', __( 'Check the address name, the username and the repository link.', 'astravita-sites-network' ) );
+		}
+		$site = get_site_by_path( AVSN_Names::host( $name ), '/' );
+		if ( AVSN_Names::get( $name ) || get_user_by( 'login', $name ) || ( $site && AVSN_Names::host( $name ) === $site->domain ) ) {
+			return new WP_Error( 'avsn_occupied', __( 'This name is already used by a member or a site.', 'astravita-sites-network' ) );
+		}
+		AVSN_Names::save( $name, array( 'user_id' => $user->ID, 'mode' => 'github', 'gh_user' => $repo[0], 'gh_repo' => $repo[1], 'dns_status' => 'external' ) );
+		return true;
+	}
+
+	/** Takes such an address off the list. Its DNS record and page stay as they are. */
+	public static function remove_external( string $name ): bool {
+		$row = AVSN_Names::get( $name );
+		if ( ! $row || 'external' !== $row->dns_status ) {
+			return false;
+		}
+		AVSN_Names::delete( $name );
 		return true;
 	}
 

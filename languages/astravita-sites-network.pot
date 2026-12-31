@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T22:30:26+00:00\n"
-"Project-Id-Version: AstraVita Sites Network 0.3.0\n"
+"POT-Creation-Date: 2026-12-31T13:15:39+00:00\n"
+"Project-Id-Version: AstraVita Sites Network 0.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/astravita.pro-sites-network\n"
 "X-Domain: astravita-sites-network\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -42,317 +42,379 @@ msgstr ""
 msgid "This address already has another DNS record. Please contact support."
 msgstr ""
 
-#: includes/class-dns.php:192
+#: includes/class-dns.php:210
 msgid "The address could not be updated right now. We will try again."
 msgstr ""
 
-#: includes/class-my-site.php:19
-#: includes/class-my-site.php:30
-#: includes/class-my-site.php:60
-#: includes/class-my-site.php:132
+#: includes/class-my-site.php:20
+#: includes/class-my-site.php:90
+#: includes/class-my-site.php:162
 msgid "My Site"
 msgstr ""
 
-#: includes/class-my-site.php:96
-msgid "Please choose what your address shows."
+#: includes/class-my-site.php:35
+msgid "Sites"
 msgstr ""
 
-#: includes/class-my-site.php:114
-msgid "This is not a repository link. Copy it from your browser on GitHub, for example https://github.com/anna/my-site"
+#: includes/class-my-site.php:55
+msgid "This member has no site yet."
 msgstr ""
 
-#: includes/class-my-site.php:120
-#: includes/class-my-site.php:189
-msgid "We found your GitHub page. Your address will be connected soon; until then it shows the same page as before."
-msgstr ""
-
-#: includes/class-my-site.php:123
-msgid "Done. Your address shows your profile."
-msgstr ""
-
-#: includes/class-my-site.php:124
-msgid "Done. Your address shows your WordPress site."
-msgstr ""
-
-#: includes/class-my-site.php:125
-msgid "Connected. It can take up to an hour until everyone sees your GitHub page and it opens with https."
-msgstr ""
-
-#: includes/class-my-site.php:146
-msgid "Log in to choose your site."
-msgstr ""
-
-#: includes/class-my-site.php:149
-#: includes/class-switcher.php:264
-msgid "Only Smart-ID verified members (16+) can choose a site."
-msgstr ""
-
-#: includes/class-my-site.php:153
-#: includes/class-switcher.php:268
-msgid "Your username cannot be used as a web address."
-msgstr ""
-
-#: includes/class-my-site.php:164
-msgid "Profile"
-msgstr ""
-
-#: includes/class-my-site.php:165
-msgid "WordPress site"
-msgstr ""
-
-#: includes/class-my-site.php:166
+#: includes/class-my-site.php:74
+#: includes/class-my-site.php:196
 msgid "GitHub site"
 msgstr ""
 
+#: includes/class-my-site.php:74
+#: includes/class-my-site.php:195
+msgid "WordPress site"
+msgstr ""
+
+#: includes/class-my-site.php:126
+msgid "Please choose what your address shows."
+msgstr ""
+
+#: includes/class-my-site.php:144
+msgid "This is not a repository link. Copy it from your browser on GitHub, for example https://github.com/anna/my-site"
+msgstr ""
+
+#: includes/class-my-site.php:150
+#: includes/class-my-site.php:219
+msgid "We found your GitHub page. Your address will be connected soon; until then it shows the same page as before."
+msgstr ""
+
+#: includes/class-my-site.php:153
+msgid "Done. Your address shows your profile."
+msgstr ""
+
+#: includes/class-my-site.php:154
+msgid "Done. Your address shows your WordPress site."
+msgstr ""
+
+#: includes/class-my-site.php:155
+msgid "Connected. It can take up to an hour until everyone sees your GitHub page and it opens with https."
+msgstr ""
+
+#: includes/class-my-site.php:176
+msgid "Log in to choose your site."
+msgstr ""
+
+#: includes/class-my-site.php:179
+msgid "Here you will choose what your own address shows: your profile, a WordPress site or your GitHub page. It opens for you once you are verified with Smart-ID (16+)."
+msgstr ""
+
+#: includes/class-my-site.php:183
+#: includes/class-switcher.php:297
+msgid "Your username cannot be used as a web address."
+msgstr ""
+
+#: includes/class-my-site.php:194
+msgid "Profile"
+msgstr ""
+
 #. translators: %s: Profile, WordPress site or GitHub site
-#: includes/class-my-site.php:184
+#: includes/class-my-site.php:214
 #, php-format
 msgid "shows: %s"
 msgstr ""
 
-#: includes/class-my-site.php:191
+#: includes/class-my-site.php:221
 msgid "We are disconnecting GitHub. Your address may show the GitHub page a little longer."
 msgstr ""
 
-#: includes/class-my-site.php:202
+#: includes/class-my-site.php:232
 msgid "What should your address show?"
 msgstr ""
 
-#: includes/class-my-site.php:206
+#: includes/class-my-site.php:236
 msgid "Visitors go to your AstraVita profile."
 msgstr ""
 
-#: includes/class-my-site.php:211
+#: includes/class-my-site.php:241
 msgid "Your WordPress site. If you switch away it is hidden, not deleted."
 msgstr ""
 
-#: includes/class-my-site.php:211
+#: includes/class-my-site.php:241
 msgid "We make a WordPress site for you. Choose how it looks; you can change it later."
 msgstr ""
 
-#: includes/class-my-site.php:214
+#: includes/class-my-site.php:244
 msgid "Theme"
 msgstr ""
 
-#: includes/class-my-site.php:222
+#: includes/class-my-site.php:252
 msgid "Open the dashboard"
 msgstr ""
 
-#: includes/class-my-site.php:229
+#: includes/class-my-site.php:259
 msgid "Your own GitHub Pages site, shown at this address."
 msgstr ""
 
-#: includes/class-my-site.php:233
+#: includes/class-my-site.php:263
 msgid "Add the AstraVita menu to your page: paste this line into the head of index.html. On other pages too, if you want the menu there."
 msgstr ""
 
-#: includes/class-my-site.php:235
-#: includes/class-my-site.php:239
+#: includes/class-my-site.php:265
+#: includes/class-my-site.php:269
 msgid "Copied"
 msgstr ""
 
-#: includes/class-my-site.php:235
-#: includes/class-my-site.php:239
+#: includes/class-my-site.php:265
+#: includes/class-my-site.php:269
 msgid "Copy"
 msgstr ""
 
-#: includes/class-my-site.php:237
+#: includes/class-my-site.php:267
 msgid "In your GitHub repository open Settings → Pages."
 msgstr ""
 
-#: includes/class-my-site.php:237
+#: includes/class-my-site.php:267
 msgid "Open it on GitHub"
 msgstr ""
 
-#: includes/class-my-site.php:238
+#: includes/class-my-site.php:268
 msgid "Under Branch choose main and / (root), then save. Your page must be in the main branch, and the repository must be public."
 msgstr ""
 
-#: includes/class-my-site.php:239
+#: includes/class-my-site.php:269
 msgid "Under Custom domain enter this address and save:"
 msgstr ""
 
-#: includes/class-my-site.php:240
+#: includes/class-my-site.php:270
 msgid "Paste the repository link below and press Save. We check your page and connect it."
 msgstr ""
 
-#: includes/class-my-site.php:241
+#: includes/class-my-site.php:271
 msgid "Later, when GitHub allows it, tick Enforce HTTPS there."
 msgstr ""
 
-#: includes/class-my-site.php:243
+#: includes/class-my-site.php:273
+#: includes/class-network-admin.php:181
 msgid "Repository link"
 msgstr ""
 
-#: includes/class-my-site.php:245
+#: includes/class-my-site.php:275
 msgid "Keep the menu code on your page. We look for it every day at midday."
 msgstr ""
 
-#: includes/class-my-site.php:250
+#: includes/class-my-site.php:280
 msgid "Save"
 msgstr ""
 
-#: includes/class-network-admin.php:17
-#: includes/class-network-admin.php:73
+#: includes/class-network-admin.php:18
+#: includes/class-network-admin.php:88
 msgid "Member names"
 msgstr ""
 
-#: includes/class-network-admin.php:79
+#: includes/class-network-admin.php:94
 msgid "Checks finished."
 msgstr ""
 
-#: includes/class-network-admin.php:80
+#: includes/class-network-admin.php:95
 msgid "Disconnected. The member was told by email. To stop them connecting again, add the name to the reserved names below."
 msgstr ""
 
-#: includes/class-network-admin.php:81
+#: includes/class-network-admin.php:96
 msgid "This name could not be changed right now. Try again in a minute."
 msgstr ""
 
-#: includes/class-network-admin.php:82
-msgid "Settings saved."
+#: includes/class-network-admin.php:97
+msgid "Added. The address is on the member's Sites tab."
 msgstr ""
 
-#: includes/class-network-admin.php:89
-msgid "This network uses folders, not subdomains, so member addresses cannot work."
-msgstr ""
-
-#: includes/class-network-admin.php:92
-msgid "Login cookies are shared with all subdomains, so browsers also send them to members' GitHub pages. Limit them to the main site before opening GitHub sites to everyone (see the README)."
-msgstr ""
-
-#: includes/class-network-admin.php:96
-msgid "GitHub sites cannot be connected: the AstraVita menu plugin 0.3 or newer is not active."
+#: includes/class-network-admin.php:98
+msgid "Removed from the list. The page and its DNS record were not changed."
 msgstr ""
 
 #: includes/class-network-admin.php:99
+#: includes/class-switcher.php:249
+msgid "Check the address name, the username and the repository link."
+msgstr ""
+
+#: includes/class-network-admin.php:100
+#: includes/class-switcher.php:253
+msgid "This name is already used by a member or a site."
+msgstr ""
+
+#: includes/class-network-admin.php:101
+msgid "Settings saved."
+msgstr ""
+
+#: includes/class-network-admin.php:108
+msgid "This network uses folders, not subdomains, so member addresses cannot work."
+msgstr ""
+
+#: includes/class-network-admin.php:111
+msgid "Login cookies are shared with all subdomains, so browsers also send them to members' GitHub pages. Limit them to the main site before opening GitHub sites to everyone (see the README)."
+msgstr ""
+
+#. translators: %s: domain
+#: includes/class-network-admin.php:115
+#, php-format
+msgid "There is no DNS record for *.%s, so WordPress sites of members cannot be opened and nobody can create one. GitHub sites work without it."
+msgstr ""
+
+#: includes/class-network-admin.php:118
+msgid "GitHub sites cannot be connected: the AstraVita menu plugin 0.3 or newer is not active."
+msgstr ""
+
+#: includes/class-network-admin.php:121
 msgid "The hourly checks have not run for over 3 hours. Check that WP-Cron works on the main site."
 msgstr ""
 
-#: includes/class-network-admin.php:102
+#: includes/class-network-admin.php:124
 msgid "In the last day many GitHub pages failed their check at the same time, so nobody was disconnected."
 msgstr ""
 
-#: includes/class-network-admin.php:106
+#: includes/class-network-admin.php:128
 msgid "DNS changes for you to make"
 msgstr ""
 
-#: includes/class-network-admin.php:107
+#: includes/class-network-admin.php:129
 msgid "Do"
 msgstr ""
 
-#: includes/class-network-admin.php:107
+#: includes/class-network-admin.php:129
 msgid "Type"
 msgstr ""
 
-#: includes/class-network-admin.php:107
+#: includes/class-network-admin.php:129
 msgid "Name"
 msgstr ""
 
-#: includes/class-network-admin.php:107
+#: includes/class-network-admin.php:129
 msgid "Points to"
 msgstr ""
 
-#: includes/class-network-admin.php:109
+#: includes/class-network-admin.php:131
 msgid "Add"
 msgstr ""
 
-#: includes/class-network-admin.php:109
-#: includes/class-network-admin.php:174
+#: includes/class-network-admin.php:131
+#: includes/class-network-admin.php:213
 msgid "Delete"
 msgstr ""
 
-#: includes/class-network-admin.php:116
+#: includes/class-network-admin.php:138
 msgid "Check now"
 msgstr ""
 
-#: includes/class-network-admin.php:120
+#: includes/class-network-admin.php:142
 msgid "Search names"
 msgstr ""
 
-#: includes/class-network-admin.php:122
+#: includes/class-network-admin.php:144
+#: includes/class-network-admin.php:179
 msgid "Address"
 msgstr ""
 
-#: includes/class-network-admin.php:122
+#: includes/class-network-admin.php:144
 msgid "Shows"
 msgstr ""
 
-#: includes/class-network-admin.php:122
+#: includes/class-network-admin.php:144
 msgid "Last check"
 msgstr ""
 
-#: includes/class-network-admin.php:122
+#: includes/class-network-admin.php:144
 msgid "Note"
 msgstr ""
 
-#: includes/class-network-admin.php:122
+#: includes/class-network-admin.php:144
 msgid "Action"
 msgstr ""
 
-#: includes/class-network-admin.php:128
+#: includes/class-network-admin.php:150
 msgid "menu missing"
 msgstr ""
 
-#: includes/class-network-admin.php:135
+#: includes/class-network-admin.php:157
 msgid "Disconnect GitHub"
 msgstr ""
 
-#: includes/class-network-admin.php:142
+#: includes/class-network-admin.php:162
+msgid "Remove from list"
+msgstr ""
+
+#: includes/class-network-admin.php:169
 msgid "No names yet. A name appears when its member opens My Site."
 msgstr ""
 
-#: includes/class-network-admin.php:147
+#: includes/class-network-admin.php:174
+msgid "Add an existing address"
+msgstr ""
+
+#: includes/class-network-admin.php:175
+msgid "For a page that already works on its own subdomain. It appears on the member's Sites tab and nobody else can take the name. DNS is not changed."
+msgstr ""
+
+#: includes/class-network-admin.php:180
+msgid "Username of the member"
+msgstr ""
+
+#: includes/class-network-admin.php:183
+msgid "Add address"
+msgstr ""
+
+#: includes/class-network-admin.php:186
 msgid "Settings"
 msgstr ""
 
-#: includes/class-network-admin.php:151
+#: includes/class-network-admin.php:190
 msgid "GitHub sites"
 msgstr ""
 
-#: includes/class-network-admin.php:154
+#: includes/class-network-admin.php:193
 msgid "Off"
 msgstr ""
 
-#: includes/class-network-admin.php:155
+#: includes/class-network-admin.php:194
 msgid "Only network admins, for testing"
 msgstr ""
 
-#: includes/class-network-admin.php:156
+#: includes/class-network-admin.php:195
 msgid "All verified members"
 msgstr ""
 
-#: includes/class-network-admin.php:158
+#: includes/class-network-admin.php:197
 msgid "DNS records"
 msgstr ""
 
-#: includes/class-network-admin.php:159
+#: includes/class-network-admin.php:198
 msgid "I add them by hand"
 msgstr ""
 
-#: includes/class-network-admin.php:163
+#: includes/class-network-admin.php:202
 msgid "Cloudflare zone ID"
 msgstr ""
 
-#: includes/class-network-admin.php:170
+#: includes/class-network-admin.php:209
 msgid "Set in wp-config.php"
 msgstr ""
 
-#: includes/class-network-admin.php:172
+#: includes/class-network-admin.php:211
 msgid "Saved. Leave empty to keep it."
 msgstr ""
 
 #. translators: %s: constant name
-#: includes/class-network-admin.php:176
+#: includes/class-network-admin.php:215
 #, php-format
 msgid "Safer: define( '%s', '...' ) in wp-config.php."
 msgstr ""
 
-#: includes/class-network-admin.php:180
+#: includes/class-network-admin.php:219
+msgid "Testers"
+msgstr ""
+
+#: includes/class-network-admin.php:219
+msgid "Usernames that can connect GitHub without Smart-ID, separated with commas. Only people you trust."
+msgstr ""
+
+#: includes/class-network-admin.php:220
 msgid "More reserved names"
 msgstr ""
 
-#: includes/class-network-admin.php:180
+#: includes/class-network-admin.php:220
 msgid "Separate with commas. www, mail, admin and other common names are always reserved."
 msgstr ""
 
@@ -372,90 +434,98 @@ msgstr ""
 msgid "Please choose one of the listed themes."
 msgstr ""
 
-#: includes/class-switcher.php:84
+#: includes/class-switcher.php:81
+msgid "WordPress sites are not open yet. We are still preparing their addresses."
+msgstr ""
+
+#: includes/class-switcher.php:87
 msgid "Your WordPress site could not be created. Please contact support."
 msgstr ""
 
-#: includes/class-switcher.php:101
+#: includes/class-switcher.php:104
 msgid "GitHub sites are not open yet. You can use your profile or a WordPress site."
 msgstr ""
 
-#: includes/class-switcher.php:104
+#: includes/class-switcher.php:107
 msgid "You have tried many times. Wait 10 minutes, then try again."
 msgstr ""
 
-#: includes/class-switcher.php:125
+#: includes/class-switcher.php:128
 msgid "Please check the GitHub username and repository name."
 msgstr ""
 
-#: includes/class-switcher.php:133
+#: includes/class-switcher.php:136
 msgid "GitHub sites cannot be connected right now. Please contact support."
 msgstr ""
 
-#: includes/class-switcher.php:141
+#: includes/class-switcher.php:144
 msgid "Your previous GitHub address is still being removed. Please try again later."
 msgstr ""
 
-#: includes/class-switcher.php:183
+#: includes/class-switcher.php:186
 msgid "add"
 msgstr ""
 
-#: includes/class-switcher.php:214
+#: includes/class-switcher.php:217
 msgid "delete"
 msgstr ""
 
-#: includes/class-switcher.php:235
+#: includes/class-switcher.php:238
 msgid "An administrator disconnected your GitHub page. Your address shows your profile now."
 msgstr ""
 
 #. translators: %s: address such as anna.astravita.pro
-#: includes/class-switcher.php:253
+#: includes/class-switcher.php:282
 #, php-format
 msgid "We found your page, but its custom domain is not %s yet. In the repository open Settings → Pages, set it there and save, then try again."
 msgstr ""
 
-#: includes/class-switcher.php:254
+#: includes/class-switcher.php:283
 msgid "We found no GitHub Pages site for this repository. Check the link, and that Pages is switched on in the repository."
 msgstr ""
 
-#: includes/class-switcher.php:255
+#: includes/class-switcher.php:284
 msgid "Your page does not have the AstraVita menu code yet. Copy the line below into the head of index.html in the main branch, save it on GitHub, then try again."
 msgstr ""
 
-#: includes/class-switcher.php:256
+#: includes/class-switcher.php:285
 msgid "GitHub could not be reached. Please try again in a few minutes."
 msgstr ""
 
-#: includes/class-switcher.php:272
+#: includes/class-switcher.php:293
+msgid "Only Smart-ID verified members (16+) can choose a site."
+msgstr ""
+
+#: includes/class-switcher.php:301
 msgid "This address is already used by another site. Please contact support."
 msgstr ""
 
-#: includes/class-switcher.php:276
+#: includes/class-switcher.php:305
 msgid "Your site was suspended by an administrator, so it cannot be changed."
 msgstr ""
 
-#: includes/class-switcher.php:446
+#: includes/class-switcher.php:475
 msgid "Your GitHub page was disconnected because the AstraVita menu code was missing for two days. Put it back and connect again."
 msgstr ""
 
-#: includes/class-switcher.php:451
+#: includes/class-switcher.php:480
 msgid "The AstraVita menu code is missing from your GitHub page. Put it back before midday tomorrow, or your address will show your profile again."
 msgstr ""
 
-#: includes/class-switcher.php:493
+#: includes/class-switcher.php:522
 msgid "GitHub checks are failing"
 msgstr ""
 
 #. translators: %d: number of pages
-#: includes/class-switcher.php:495
+#: includes/class-switcher.php:524
 #, php-format
 msgid "%d connected GitHub pages failed their check at the same time. That is probably a GitHub problem, so nobody was disconnected."
 msgstr ""
 
-#: includes/class-switcher.php:502
+#: includes/class-switcher.php:531
 msgid "Your GitHub page was disconnected because your account is no longer verified."
 msgstr ""
 
-#: includes/class-switcher.php:514
+#: includes/class-switcher.php:543
 msgid "Your GitHub page was disconnected because it was removed or its custom domain changed. Your address shows your profile now."
 msgstr ""

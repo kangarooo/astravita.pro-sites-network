@@ -10,6 +10,7 @@ final class AVSN_Network_Admin {
 		add_action( 'network_admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_avsn_settings', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_avsn_check', array( __CLASS__, 'check' ) );
+		add_action( 'admin_post_avsn_external', array( __CLASS__, 'external' ) );
 		add_action( 'admin_post_avsn_disconnect', array( __CLASS__, 'disconnect' ) );
 	}
 
@@ -44,6 +45,20 @@ final class AVSN_Network_Admin {
 		self::back( 'checked' );
 	}
 
+	/** Adds or removes an address that already worked before this plugin. */
+	public static function external(): void {
+		check_admin_referer( 'avsn_external' );
+		if ( ! current_user_can( 'manage_network_options' ) ) {
+			wp_die( '', '', array( 'response' => 403 ) );
+		}
+		$field = static fn( string $key ): string => sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) ); // phpcs:ignore WordPress.Security -- nonce checked above, sanitized here.
+		if ( '' !== $field( 'remove' ) ) {
+			self::back( AVSN_Switcher::remove_external( $field( 'remove' ) ) ? 'removed' : 'busy' );
+		}
+		$result = AVSN_Switcher::add_external( $field( 'name' ), $field( 'login' ), $field( 'link' ) );
+		self::back( is_wp_error( $result ) ? $result->get_error_code() : 'added' );
+	}
+
 	public static function disconnect(): void {
 		$name = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
 		check_admin_referer( 'avsn_disconnect_' . $name );
@@ -72,13 +87,17 @@ final class AVSN_Network_Admin {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Member names', 'astravita-sites-network' ); ?></h1>
 			<?php if ( $done ) : ?>
-				<div class="notice notice-<?php echo 'busy' === $done ? 'error' : 'success'; ?>"><p>
+				<div class="notice notice-<?php echo in_array( $done, array( 'busy', 'avsn_input', 'avsn_occupied' ), true ) ? 'error' : 'success'; ?>"><p>
 				<?php
 				echo esc_html(
 					match ( $done ) {
 						'checked'      => __( 'Checks finished.', 'astravita-sites-network' ),
 						'disconnected' => __( 'Disconnected. The member was told by email. To stop them connecting again, add the name to the reserved names below.', 'astravita-sites-network' ),
 						'busy'         => __( 'This name could not be changed right now. Try again in a minute.', 'astravita-sites-network' ),
+						'added'        => __( 'Added. The address is on the member\'s Sites tab.', 'astravita-sites-network' ),
+						'removed'      => __( 'Removed from the list. The page and its DNS record were not changed.', 'astravita-sites-network' ),
+						'avsn_input'   => __( 'Check the address name, the username and the repository link.', 'astravita-sites-network' ),
+						'avsn_occupied' => __( 'This name is already used by a member or a site.', 'astravita-sites-network' ),
 						default        => __( 'Settings saved.', 'astravita-sites-network' ),
 					}
 				);
@@ -92,6 +111,9 @@ final class AVSN_Network_Admin {
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Login cookies are shared with all subdomains, so browsers also send them to members\' GitHub pages. Limit them to the main site before opening GitHub sites to everyone (see the README).', 'astravita-sites-network' ); ?></p></div>
 			<?php endif; ?>
 
+			<?php if ( false === AVSN_DNS::wildcard() ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: %s: domain */ __( 'There is no DNS record for *.%s, so WordPress sites of members cannot be opened and nobody can create one. GitHub sites work without it.', 'astravita-sites-network' ), AVSN_Settings::domain() ) ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( ! AVSN_GitHub::menu_url() ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'GitHub sites cannot be connected: the AstraVita menu plugin 0.3 or newer is not active.', 'astravita-sites-network' ); ?></p></div>
 			<?php endif; ?>
@@ -134,6 +156,11 @@ final class AVSN_Network_Admin {
 							<input type="hidden" name="action" value="avsn_disconnect"><input type="hidden" name="name" value="<?php echo esc_attr( $row->name ); ?>"><?php wp_nonce_field( 'avsn_disconnect_' . $row->name ); ?>
 							<button class="button button-small"><?php esc_html_e( 'Disconnect GitHub', 'astravita-sites-network' ); ?><span class="screen-reader-text"> <?php echo esc_html( $row->name ); ?></span></button>
 						</form>
+					<?php elseif ( 'external' === $row->dns_status ) : ?>
+						<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="avsn_external"><input type="hidden" name="remove" value="<?php echo esc_attr( $row->name ); ?>"><?php wp_nonce_field( 'avsn_external' ); ?>
+							<button class="button button-small"><?php esc_html_e( 'Remove from list', 'astravita-sites-network' ); ?><span class="screen-reader-text"> <?php echo esc_html( $row->name ); ?></span></button>
+						</form>
 					<?php endif; ?>
 					</td>
 				</tr>
@@ -143,6 +170,18 @@ final class AVSN_Network_Admin {
 			<?php endif; ?>
 			</tbody></table>
 			<?php echo wp_kses_post( (string) paginate_links( array( 'base' => add_query_arg( 'paged', '%#%' ), 'format' => '', 'current' => $page, 'total' => max( 1, (int) ceil( $total / self::PER_PAGE ) ) ) ) ); ?>
+
+			<h2><?php esc_html_e( 'Add an existing address', 'astravita-sites-network' ); ?></h2>
+			<p><?php esc_html_e( 'For a page that already works on its own subdomain. It appears on the member\'s Sites tab and nobody else can take the name. DNS is not changed.', 'astravita-sites-network' ); ?></p>
+			<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="avsn_external"><?php wp_nonce_field( 'avsn_external' ); ?>
+				<table class="form-table" role="presentation">
+					<tr><th><label for="avsn-x-name"><?php esc_html_e( 'Address', 'astravita-sites-network' ); ?></label></th><td><input id="avsn-x-name" type="text" name="name" required maxlength="63">.<?php echo esc_html( AVSN_Settings::domain() ); ?></td></tr>
+					<tr><th><label for="avsn-x-login"><?php esc_html_e( 'Username of the member', 'astravita-sites-network' ); ?></label></th><td><input id="avsn-x-login" type="text" name="login" required></td></tr>
+					<tr><th><label for="avsn-x-link"><?php esc_html_e( 'Repository link', 'astravita-sites-network' ); ?></label></th><td><input id="avsn-x-link" type="text" class="regular-text" name="link"></td></tr>
+				</table>
+				<?php submit_button( __( 'Add address', 'astravita-sites-network' ), 'secondary' ); ?>
+			</form>
 
 			<h2><?php esc_html_e( 'Settings', 'astravita-sites-network' ); ?></h2>
 			<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>">
@@ -177,6 +216,7 @@ final class AVSN_Network_Admin {
 						<?php endif; ?>
 						</td></tr>
 					<?php endforeach; ?>
+					<tr><th><label for="avsn-testers"><?php esc_html_e( 'Testers', 'astravita-sites-network' ); ?></label></th><td><input id="avsn-testers" type="text" class="regular-text" name="testers" value="<?php echo esc_attr( (string) AVSN_Settings::get( 'testers' ) ); ?>"><p class="description"><?php esc_html_e( 'Usernames that can connect GitHub without Smart-ID, separated with commas. Only people you trust.', 'astravita-sites-network' ); ?></p></td></tr>
 					<tr><th><label for="avsn-reserved"><?php esc_html_e( 'More reserved names', 'astravita-sites-network' ); ?></label></th><td><textarea id="avsn-reserved" class="large-text" rows="3" name="extra_reserved"><?php echo esc_textarea( (string) AVSN_Settings::get( 'extra_reserved' ) ); ?></textarea><p class="description"><?php esc_html_e( 'Separate with commas. www, mail, admin and other common names are always reserved.', 'astravita-sites-network' ); ?></p></td></tr>
 				</table>
 				<?php submit_button(); ?>

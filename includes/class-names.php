@@ -4,7 +4,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * One row per member name: what the name shows, and which DNS record exists for it.
  *
- * dns_status: none | adding (record wanted) | active | removing (record must go).
+ * dns_status: none | adding (record wanted) | active | removing (record must go)
+ * | external (an address that existed before; listed and reserved, never changed or checked).
  * Rows outlive a deleted account while their DNS record still has to be removed.
  */
 final class AVSN_Names {
@@ -109,6 +110,13 @@ final class AVSN_Names {
 			)
 		);
 		return self::get( $name );
+	}
+
+	/** Addresses to show on a member's Sites tab. @return list<object> */
+	public static function sites_of( int $user_id ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE user_id = %d AND (mode <> 'profile' OR dns_status = 'external') ORDER BY name", $user_id ) ) );
 	}
 
 	public static function save( string $name, array $data ): void {

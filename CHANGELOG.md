@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-31)
+
+- One Sites tab on every profile replaces BuddyPress' tab and also shows GitHub sites. Unverified members read why they can't choose yet.
+- The network admin can add addresses that already work to a member. They are listed and reserved; DNS is not changed.
+- Testers: chosen usernames can connect GitHub without Smart-ID.
+- No WordPress sites are made while the `*` DNS record is missing; the admin page says so.
+
 ## 0.3.0 (2026-12-30)
 
 - A GitHub page can only be connected when it has the AstraVita menu code. My Site shows the line to copy.

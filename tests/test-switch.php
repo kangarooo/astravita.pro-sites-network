@@ -22,6 +22,8 @@ function code( $r ) { return is_wp_error( $r ) ? $r->get_error_code() : $r; }
 function row( string $n ) { return AVSN_Names::get( $n ); }
 
 /* ---- fake internet ---- */
+$GLOBALS['avsn_wild'] = true;
+add_filter( 'avsn_wildcard', static fn() => $GLOBALS['avsn_wild'] );
 add_filter( 'avsn_menu_url', static fn() => 'https://avtest.test/astravita-bar.js' );
 $GLOBALS['avsn_page']  = '<html><head><script src="https://avtest.test/astravita-bar.js" defer></script></head><body>x</body></html>';
 $GLOBALS['avsn_pages'] = array();
@@ -387,6 +389,51 @@ check( code( AVSN_Switcher::to_github( $n, 'octo', 'menu' ) ), 'avsn_no_menu_plu
 $day();
 check( row( 'many5' )->menu_fails, 0, 'menu plugin missing: nobody is blamed' );
 remove_filter( 'avsn_menu_url', '__return_empty_string', 20 );
+
+/* ================================================================ 0.4: the Sites tab */
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't', 'allow_github' => 'admins', 'testers' => 'testmember' ) );
+$t = fresh( 'testmember', false );
+$gh['https://octo.github.io/tester/'] = array( 301, 'https://testmember.avtest.test/' );
+check( code( AVSN_Switcher::to_github( $t, 'octo', 'tester' ) ), true, 'a tester can connect GitHub without Smart-ID' );
+AVSN_Names::save( 'testmember', array( 'checked_at' => null ) );
+AVSN_Switcher::tick();
+check( row( 'testmember' )->mode, 'github', 'and stays connected' );
+AVSN_Switcher::to_profile( $t );
+$GLOBALS['avsn_wild'] = false;
+$w = fresh( 'nowildcard' );
+check( code( AVSN_Switcher::to_wordpress( $w ) ), 'avsn_no_wildcard', 'no * DNS record: no WordPress site that nobody can open' );
+check( count( get_sites( array( 'domain' => 'nowildcard.avtest.test' ) ) ), 0, 'and none was made' );
+$GLOBALS['avsn_wild'] = null;
+check( code( AVSN_Switcher::to_wordpress( $w ) ), true, 'DNS could not be asked: do not block' );
+$GLOBALS['avsn_wild'] = true;
+
+foreach ( array( 'giftsite', 'othergift' ) as $x ) { AVSN_Names::delete( $x ); }
+$records = $cf;
+check( code( AVSN_Switcher::add_external( 'giftsite', 'nobody-here', '' ) ), 'avsn_input', 'existing address: member must exist' );
+check( code( AVSN_Switcher::add_external( 'gift.site', 'testmember', '' ) ), 'avsn_input', 'existing address: must be one name' );
+check( code( AVSN_Switcher::add_external( 'giftsite', 'testmember', 'https://github.com/octo/gift' ) ), true, 'existing address added to a member' );
+check( code( AVSN_Switcher::add_external( 'giftsite', 'testmember', '' ) ), 'avsn_occupied', 'not twice' );
+check( code( AVSN_Switcher::add_external( 'nowildcard', 'testmember', '' ) ), 'avsn_occupied', 'not over somebody\'s own address' );
+$gift = fresh( 'somebody' );
+check( AVSN_Switcher::disconnect( 'giftsite' ), false, 'the plugin does not disconnect what it did not connect' );
+AVSN_Switcher::tick(); $day();
+check( array( row( 'giftsite' )->dns_status, $cf ), array( 'external', $records ), 'checks and DNS leave it alone' );
+$new = wp_create_user( 'giftsite', 'pw', 'giftsite@example.org' );
+check( AVSN_Names::for_user( $new ), null, 'nobody can take the name by registering it' );
+wpmu_delete_user( $new );
+check( row( 'giftsite' )->dns_status, 'external', 'and that account cannot remove it' );
+$list = AVSN_My_Site::site_list( $t );
+check( str_contains( $list, 'giftsite.avtest.test' ), true, 'it is on the member\'s Sites tab' );
+check( str_contains( AVSN_My_Site::site_list( $w ), 'nowildcard.avtest.test' ), true, 'a WordPress site is listed too' );
+check( str_contains( AVSN_My_Site::site_list( $gift ), 'avtest.test' ), false, 'a member without sites has an empty list' );
+check( AVSN_Switcher::remove_external( 'nowildcard' ), false, 'only added addresses can be removed from the list' );
+check( AVSN_Switcher::remove_external( 'giftsite' ), true, 'added address removed from the list' );
+check( $cf, $records, 'its DNS record stays' );
+$no = fresh( 'notverified', false );
+wp_set_current_user( $no );
+check( str_contains( AVSN_My_Site::shortcode(), 'Smart-ID' ), true, 'an unverified member reads why there is no choice yet' );
+wp_set_current_user( 0 );
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
 
 /* ---- nothing personal is kept ---- */
 wpmu_delete_user( $ids[4] );

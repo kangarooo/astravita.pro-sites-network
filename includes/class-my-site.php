@@ -11,7 +11,8 @@ final class AVSN_My_Site {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
 		add_shortcode( 'astravita_my_site', array( __CLASS__, 'shortcode' ) );
 		add_filter( 'avtp_bar_items', array( __CLASS__, 'bar_item' ) );
-		add_action( 'bp_setup_nav', array( __CLASS__, 'profile_tab' ) );
+		add_action( 'bp_setup_nav', array( __CLASS__, 'profile_tab' ), 100 );
+		add_action( 'bp_template_redirect', array( __CLASS__, 'old_tab' ), 1 );
 	}
 
 	public static function menu(): void {
@@ -20,30 +21,59 @@ final class AVSN_My_Site {
 		}
 	}
 
-	/** A tab on the member's own BuddyPress profile, so nobody has to open the dashboard. */
+	/**
+	 * The Sites tab on every profile: that member's sites, and on your own profile the
+	 * choice as well. It replaces BuddyPress' tab, which only knows WordPress sites.
+	 */
 	public static function profile_tab(): void {
-		if ( ! is_main_site() || ! is_user_logged_in() || ! AVSN_Switcher::may_choose( get_current_user_id() ) ) {
+		if ( ! is_main_site() ) {
 			return;
 		}
+		bp_core_remove_nav_item( 'blogs' );
 		bp_core_new_nav_item(
 			array(
-				'name'                    => __( 'My Site', 'astravita-sites-network' ),
-				'slug'                    => 'my-site',
-				'position'                => 85,
-				'show_for_displayed_user' => false,
-				'default_subnav_slug'     => 'my-site',
-				'screen_function'         => static function () {
+				'name'                => __( 'Sites', 'astravita-sites-network' ),
+				'slug'                => 'my-site',
+				'position'            => 30,
+				'default_subnav_slug' => 'my-site',
+				'screen_function'     => static function () {
 					self::enqueue();
-					add_action(
-						'bp_template_content',
-						static function () {
-							echo self::render(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in render().
-						}
-					);
+					add_action( 'bp_template_content', array( __CLASS__, 'tab_content' ) );
 					bp_core_load_template( 'members/single/plugins' );
 				},
 			)
 		);
+	}
+
+	public static function tab_content(): void {
+		$user_id = (int) bp_displayed_user_id();
+		$list    = self::site_list( $user_id );
+		// phpcs:disable WordPress.Security.EscapeOutput -- escaped in site_list() and render().
+		if ( get_current_user_id() === $user_id ) {
+			echo $list . self::render();
+		} else {
+			echo $list ?: '<p>' . esc_html__( 'This member has no site yet.', 'astravita-sites-network' ) . '</p>';
+		}
+		// phpcs:enable
+	}
+
+	/** Old links and the toolbar still lead to /blogs/. */
+	public static function old_tab(): void {
+		if ( function_exists( 'bp_is_user' ) && is_main_site() && bp_is_user() && bp_is_current_component( 'blogs' ) ) {
+			wp_safe_redirect( self::url( (int) bp_displayed_user_id() ) );
+			exit;
+		}
+	}
+
+	/** Empty when the member has no site. */
+	public static function site_list( int $user_id ): string {
+		$out = '';
+		foreach ( AVSN_Names::sites_of( $user_id ) as $row ) {
+			$host = AVSN_Names::host( $row->name );
+			$out .= '<li><a href="' . esc_url( ( is_ssl() ? 'https://' : 'http://' ) . $host . '/' ) . '">' . esc_html( $host ) . '</a> <span>'
+				. ( 'github' === $row->mode ? esc_html__( 'GitHub site', 'astravita-sites-network' ) : esc_html__( 'WordPress site', 'astravita-sites-network' ) ) . '</span></li>';
+		}
+		return $out ? '<ul class="avsn-sites">' . $out . '</ul>' : '';
 	}
 
 	public static function url( int $user_id = 0 ): string {
@@ -146,7 +176,7 @@ final class AVSN_My_Site {
 			return '<p><a href="' . esc_url( wp_login_url( (string) get_permalink() ) ) . '">' . esc_html__( 'Log in to choose your site.', 'astravita-sites-network' ) . '</a></p>';
 		}
 		if ( ! AVSN_Switcher::may_choose( $user_id ) ) {
-			return '<p>' . esc_html__( 'Only Smart-ID verified members (16+) can choose a site.', 'astravita-sites-network' ) . '</p>';
+			return '<p class="avsn-msg">' . esc_html__( 'Here you will choose what your own address shows: your profile, a WordPress site or your GitHub page. It opens for you once you are verified with Smart-ID (16+).', 'astravita-sites-network' ) . '</p>';
 		}
 		$row = AVSN_Names::for_user( $user_id );
 		if ( ! $row ) {

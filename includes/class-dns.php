@@ -100,6 +100,24 @@ final class AVSN_DNS {
 		return self::same( (string) $found, $target );
 	}
 
+	/**
+	 * Whether addresses without their own record reach this server (the "*" record).
+	 * Without it a new WordPress site could not be opened. Null = could not be asked.
+	 */
+	public static function wildcard(): ?bool {
+		$known = apply_filters( 'avsn_wildcard', 'ask' );
+		if ( 'ask' !== $known ) {
+			return $known;
+		}
+		$saved = get_site_transient( 'avsn_wildcard' );
+		if ( false === $saved ) {
+			$answers = @dns_get_record( 'avsn-' . strtolower( wp_generate_password( 12, false ) ) . '.' . AVSN_Settings::domain(), DNS_A + DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			$saved   = is_array( $answers ) ? ( $answers ? 'yes' : 'no' ) : 'unknown';
+			set_site_transient( 'avsn_wildcard', $saved, 'yes' === $saved ? DAY_IN_SECONDS : 10 * MINUTE_IN_SECONDS );
+		}
+		return 'unknown' === $saved ? null : 'yes' === $saved;
+	}
+
 	private static function same( string $a, string $b ): bool {
 		return '' !== $a && strtolower( rtrim( $a, '.' ) ) === strtolower( rtrim( $b, '.' ) );
 	}

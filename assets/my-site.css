@@ -28,3 +28,6 @@
 .avsn button[type=submit]:disabled{opacity:.6;cursor:progress}
 .avsn-code{display:block;margin:.35rem 0;padding:.6rem;background:#f0f0f1;color:#1d2327;font-size:.8125rem;overflow-wrap:anywhere;user-select:all}
 .avsn-msg{scroll-margin-top:110px}
+.avsn-sites{list-style:none;margin:0 0 1.5rem;padding:0;max-width:44rem}
+.avsn-sites li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.75rem 0;border-bottom:1px solid #c3c4c7}
+.avsn-sites a{font-weight:600;text-decoration:underline;overflow-wrap:anywhere}
