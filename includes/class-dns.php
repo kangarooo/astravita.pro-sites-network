@@ -122,21 +122,35 @@ final class AVSN_DNS {
 	}
 
 	/**
-	 * Whether addresses without their own record reach this server (the "*" record).
-	 * Without it a new WordPress site could not be opened. Null = could not be asked.
+	 * Whether a member's WordPress site would open: the "*" record leads to this WordPress.
+	 * Null = could not be asked.
 	 */
 	public static function wildcard(): ?bool {
 		$known = apply_filters( 'avsn_wildcard', 'ask' );
-		if ( 'ask' !== $known ) {
-			return $known;
+		return 'ask' !== $known ? $known : ( 'unknown' === self::star() ? null : 'yes' === self::star() );
+	}
+
+	/** Whether name.astravita.pro opens for names without their own record, at least by forwarding to the page on the main site. */
+	public static function addresses(): bool {
+		$known = apply_filters( 'avsn_wildcard', 'ask' );
+		return 'ask' !== $known ? (bool) $known : in_array( self::star(), array( 'yes', 'forward' ), true );
+	}
+
+	/** Opens an address nobody has. yes = our WordPress answers; forward = a rule at the DNS service sends it to ?avsn_profile=; no; unknown. */
+	private static function star(): string {
+		$saved = get_site_transient( 'avsn_star' );
+		if ( false !== $saved ) {
+			return $saved;
 		}
-		$saved = get_site_transient( 'avsn_wildcard' );
-		if ( false === $saved ) {
-			$answers = @dns_get_record( 'avsn-' . strtolower( wp_generate_password( 12, false ) ) . '.' . AVSN_Settings::domain(), DNS_A + DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			$saved   = is_array( $answers ) ? ( $answers ? 'yes' : 'no' ) : 'unknown';
-			set_site_transient( 'avsn_wildcard', $saved, 'yes' === $saved ? DAY_IN_SECONDS : 10 * MINUTE_IN_SECONDS );
+		$name    = 'avsn-' . strtolower( wp_generate_password( 12, false ) );
+		$answers = @dns_get_record( AVSN_Names::host( $name ), DNS_A + DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		$saved   = is_array( $answers ) ? 'no' : 'unknown';
+		if ( $answers ) {
+			$to    = (string) wp_remote_retrieve_header( wp_safe_remote_get( 'https://' . AVSN_Names::host( $name ) . '/', array( 'timeout' => 10, 'redirection' => 0 ) ), 'location' );
+			$saved = str_contains( $to, "avsn_profile=$name" ) ? 'forward' : ( str_contains( $to, "new=$name" ) ? 'yes' : 'no' );
 		}
-		return 'unknown' === $saved ? null : 'yes' === $saved;
+		set_site_transient( 'avsn_star', $saved, 'yes' === $saved ? DAY_IN_SECONDS : 10 * MINUTE_IN_SECONDS );
+		return $saved;
 	}
 
 	private static function same( string $a, string $b ): bool {

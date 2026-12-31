@@ -135,7 +135,7 @@ final class AVSN_Network_Admin {
 			<?php endif; ?>
 
 			<?php if ( false === AVSN_DNS::wildcard() ) : ?>
-				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: %s: domain */ __( 'There is no DNS record for *.%s, so WordPress sites of members cannot be opened and nobody can create one. GitHub sites work without it.', 'astravita-sites-network' ), AVSN_Settings::domain() ) ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: %s: domain */ __( 'There is no DNS record for *.%s, or it does not lead to this WordPress, so members\' WordPress sites cannot be opened and nobody can create one. GitHub sites work without it.', 'astravita-sites-network' ), AVSN_Settings::domain() ) ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( ! AVSN_GitHub::menu_url() ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'GitHub sites cannot be connected: the AstraVita menu plugin 0.3 or newer is not active.', 'astravita-sites-network' ); ?></p></div>

@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T14:07:25+00:00\n"
-"Project-Id-Version: AstraVita Sites Network 0.5.0\n"
+"POT-Creation-Date: 2026-12-31T14:33:16+00:00\n"
+"Project-Id-Version: AstraVita Sites Network 0.6.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/astravita.pro-sites-network\n"
 "X-Domain: astravita-sites-network\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -42,115 +42,149 @@ msgstr ""
 msgid "This address already has another DNS record. Please contact support."
 msgstr ""
 
-#: includes/class-dns.php:231
+#: includes/class-dns.php:245
 msgid "The address could not be updated right now. We will try again."
 msgstr ""
 
-#: includes/class-guide.php:31
+#: includes/class-guide.php:35
 msgid "Create your page"
 msgstr ""
 
-#: includes/class-guide.php:77
+#: includes/class-guide.php:98
+msgid "People with a shared interest"
+msgstr ""
+
+#: includes/class-guide.php:99
+msgid "Something you make together"
+msgstr ""
+
+#: includes/class-guide.php:100
+msgid "A company, shop or service"
+msgstr ""
+
+#: includes/class-guide.php:101
+msgid "An association or good cause"
+msgstr ""
+
+#: includes/class-guide.php:102
+msgid "A political party or movement"
+msgstr ""
+
+#: includes/class-guide.php:103
+msgid "One house and the people who own it"
+msgstr ""
+
+#: includes/class-guide.php:104
+msgid "A venue, street or neighbourhood"
+msgstr ""
+
+#: includes/class-guide.php:132
 msgid "Make a page for yourself, your group, project or business. You need an account first."
 msgstr ""
 
-#: includes/class-guide.php:77
+#: includes/class-guide.php:132
 msgid "Create an account"
 msgstr ""
 
-#: includes/class-guide.php:77
+#: includes/class-guide.php:132
 msgid "Log in"
 msgstr ""
 
-#: includes/class-guide.php:80
-#: includes/class-guide.php:175
-#: includes/class-my-site.php:193
+#: includes/class-guide.php:135
+#: includes/class-guide.php:235
+#: includes/class-my-site.php:239
 #: includes/class-switcher.php:390
 msgid "This account cannot make pages."
 msgstr ""
 
-#: includes/class-guide.php:97
+#: includes/class-guide.php:146
+#: includes/class-my-site.php:77
+msgid "Open the page"
+msgstr ""
+
+#: includes/class-guide.php:153
 msgid "Back"
 msgstr ""
 
-#: includes/class-guide.php:102
-msgid "Who is it for?"
+#: includes/class-guide.php:158
+msgid "What do you want to make?"
 msgstr ""
 
-#: includes/class-guide.php:103
-msgid "For me"
-msgstr ""
-
-#: includes/class-guide.php:105
-msgid "For a group, project, business or place"
-msgstr ""
-
-#: includes/class-guide.php:105
-msgid "It gets its own page and name. You can add more owners."
-msgstr ""
-
-#: includes/class-guide.php:112
-msgid "Pages you already have"
-msgstr ""
-
-#: includes/class-guide.php:126
-msgid "About the page"
-msgstr ""
-
-#: includes/class-guide.php:133
-msgid "Title"
-msgstr ""
-
-#: includes/class-guide.php:135
-msgid "Name in the address"
-msgstr ""
-
-#. translators: %s: domain
-#: includes/class-guide.php:137
-#, php-format
-msgid "Letters, numbers and dashes, such as jumts for jumts.%s. Leave empty to use the title. It cannot be changed later."
-msgstr ""
-
-#: includes/class-guide.php:138
-msgid "What is it?"
-msgstr ""
-
-#: includes/class-guide.php:144
-msgid "A few words about it"
-msgstr ""
-
-#: includes/class-guide.php:146
-msgid "An editor looks at every new page before others can see it."
-msgstr ""
-
-#: includes/class-guide.php:147
-msgid "Next: choose the website"
+#: includes/class-guide.php:159
+#: includes/class-my-site.php:59
+msgid "Website for me"
 msgstr ""
 
 #: includes/class-guide.php:178
+#: includes/class-my-site.php:57
+msgid "Make a page"
+msgstr ""
+
+#: includes/class-guide.php:186
+msgid "What is it?"
+msgstr ""
+
+#: includes/class-guide.php:192
+msgid "Title"
+msgstr ""
+
+#: includes/class-guide.php:194
+msgid "Name in the address"
+msgstr ""
+
+#: includes/class-guide.php:196
+msgid "This address is free."
+msgstr ""
+
+#: includes/class-guide.php:197
+msgid "English letters, numbers and dashes. Leave empty to use the title. It cannot be changed later."
+msgstr ""
+
+#: includes/class-guide.php:198
+msgid "A few words about it"
+msgstr ""
+
+#: includes/class-guide.php:200
+msgid "Your page opens at once. Next you choose its website."
+msgstr ""
+
+#: includes/class-guide.php:201
+msgid "Make the page"
+msgstr ""
+
+#: includes/class-guide.php:226
+msgid "Your page is open. Now you can choose what its address shows."
+msgstr ""
+
+#: includes/class-guide.php:226
+msgid "Your page is saved. It opens after an editor has looked at it."
+msgstr ""
+
+#: includes/class-guide.php:238
 #: includes/class-switcher.php:136
 msgid "Confirm your age with Smart-ID first."
 msgstr ""
 
-#: includes/class-guide.php:183
+#: includes/class-guide.php:243
 msgid "Write a title and a few words about the page."
 msgstr ""
 
-#: includes/class-guide.php:187
-msgid "Three of your pages already wait for approval. You can make more after that."
+#: includes/class-guide.php:246
+msgid "You can make 3 pages now, and more once you are verified with Smart-ID."
 msgstr ""
 
-#: includes/class-guide.php:190
+#: includes/class-guide.php:249
 msgid "You can own 10 pages."
 msgstr ""
 
-#: includes/class-guide.php:213
+#: includes/class-guide.php:272
+#: includes/class-my-site.php:77
 msgid "Choose the website"
 msgstr ""
 
 #: includes/class-my-site.php:20
-#: includes/class-my-site.php:92
-#: includes/class-my-site.php:175
+#: includes/class-my-site.php:138
+#: includes/class-my-site.php:221
 msgid "My Site"
 msgstr ""
 
@@ -158,220 +192,245 @@ msgstr ""
 msgid "Sites"
 msgstr ""
 
-#: includes/class-my-site.php:53
-msgid "Make a page for a group, project or business"
-msgstr ""
-
-#: includes/class-my-site.php:55
+#: includes/class-my-site.php:52
 msgid "This member has no site yet."
 msgstr ""
 
-#: includes/class-my-site.php:74
-#: includes/class-my-site.php:210
-msgid "GitHub site"
+#: includes/class-my-site.php:66
+#: includes/class-my-site.php:254
+msgid "AstraVita page"
 msgstr ""
 
-#: includes/class-my-site.php:74
-#: includes/class-my-site.php:209
+#: includes/class-my-site.php:66
+#: includes/class-my-site.php:114
+#: includes/class-my-site.php:255
 msgid "WordPress site"
 msgstr ""
 
-#: includes/class-my-site.php:95
+#: includes/class-my-site.php:66
+#: includes/class-my-site.php:114
+#: includes/class-my-site.php:256
+msgid "GitHub site"
+msgstr ""
+
+#: includes/class-my-site.php:76
+msgid "an editor is looking at it"
+msgstr ""
+
+#: includes/class-my-site.php:80
+msgid "Group"
+msgstr ""
+
+#: includes/class-my-site.php:80
+msgid "Open the group"
+msgstr ""
+
+#: includes/class-my-site.php:80
+msgid "Get a page and website"
+msgstr ""
+
+#: includes/class-my-site.php:88
+msgid "My pages and websites"
+msgstr ""
+
+#: includes/class-my-site.php:141
 msgid "Page or website"
 msgstr ""
 
-#: includes/class-my-site.php:133
+#: includes/class-my-site.php:179
 msgid "Please choose what your address shows."
 msgstr ""
 
-#: includes/class-my-site.php:151
+#: includes/class-my-site.php:197
 msgid "This is not a repository link. Copy it from your browser on GitHub, for example https://github.com/anna/my-site"
 msgstr ""
 
-#: includes/class-my-site.php:157
+#: includes/class-my-site.php:203
 msgid "Sent. We will look at your GitHub page and email you. Until then your address shows the same as before."
 msgstr ""
 
-#: includes/class-my-site.php:160
+#: includes/class-my-site.php:206
 msgid "Done. The address shows the AstraVita page."
 msgstr ""
 
-#: includes/class-my-site.php:163
-#: includes/class-my-site.php:255
+#: includes/class-my-site.php:209
+#: includes/class-my-site.php:304
 msgid "We found your GitHub page. Your address will be connected soon; until then it shows the same page as before."
 msgstr ""
 
-#: includes/class-my-site.php:166
+#: includes/class-my-site.php:212
 msgid "Done. Your address shows your profile."
 msgstr ""
 
-#: includes/class-my-site.php:167
+#: includes/class-my-site.php:213
 msgid "Done. Your address shows your WordPress site."
 msgstr ""
 
-#: includes/class-my-site.php:168
+#: includes/class-my-site.php:214
 msgid "Connected. It can take up to an hour until everyone sees your GitHub page and it opens with https."
 msgstr ""
 
-#: includes/class-my-site.php:190
+#: includes/class-my-site.php:236
 msgid "Log in to choose your site."
 msgstr ""
 
-#: includes/class-my-site.php:197
+#: includes/class-my-site.php:243
 #: includes/class-switcher.php:397
 msgid "This name cannot be used as a web address."
 msgstr ""
 
-#: includes/class-my-site.php:208
-msgid "AstraVita page"
-msgstr ""
-
-#: includes/class-my-site.php:208
+#: includes/class-my-site.php:254
 msgid "Profile"
 msgstr ""
 
-#: includes/class-my-site.php:216
+#: includes/class-my-site.php:262
 msgid "Coming soon."
 msgstr ""
 
-#: includes/class-my-site.php:218
+#: includes/class-my-site.php:264
 msgid "Opens for you once you are verified with Smart-ID (16+)."
 msgstr ""
 
 #. translators: %s: Profile, WordPress site or GitHub site
-#: includes/class-my-site.php:245
+#: includes/class-my-site.php:286
 #, php-format
 msgid "shows: %s"
 msgstr ""
 
-#: includes/class-my-site.php:250
+#. translators: 1: address such as anna.astravita.pro, 2: address that works today
+#: includes/class-my-site.php:294
+#, php-format
+msgid "%1$s is yours. We are still switching these addresses on; until then people can use %2$s"
+msgstr ""
+
+#: includes/class-my-site.php:299
 msgid "An editor will look at this page before others can see it. You can choose its website already."
 msgstr ""
 
-#: includes/class-my-site.php:253
+#: includes/class-my-site.php:302
 msgid "Your GitHub page waits for our approval. We will email you."
 msgstr ""
 
-#: includes/class-my-site.php:257
+#: includes/class-my-site.php:306
 msgid "We are disconnecting GitHub. Your address may show the GitHub page a little longer."
 msgstr ""
 
-#: includes/class-my-site.php:269
+#: includes/class-my-site.php:318
 msgid "What should your address show?"
 msgstr ""
 
-#: includes/class-my-site.php:273
+#: includes/class-my-site.php:322
 msgid "The page on AstraVita. Nothing to set up."
 msgstr ""
 
-#: includes/class-my-site.php:273
+#: includes/class-my-site.php:322
 msgid "Visitors go to your AstraVita profile."
 msgstr ""
 
-#: includes/class-my-site.php:281
+#: includes/class-my-site.php:330
 msgid "Your WordPress site. If you switch away it is hidden, not deleted."
 msgstr ""
 
-#: includes/class-my-site.php:281
+#: includes/class-my-site.php:330
 msgid "We make a WordPress site for you. Choose how it looks; you can change it later."
 msgstr ""
 
-#: includes/class-my-site.php:284
+#: includes/class-my-site.php:333
 msgid "Theme"
 msgstr ""
 
-#: includes/class-my-site.php:292
+#: includes/class-my-site.php:341
 msgid "Open the dashboard"
 msgstr ""
 
 #. translators: %s: address
-#: includes/class-my-site.php:300
+#: includes/class-my-site.php:349
 #, php-format
 msgid "Your own GitHub Pages site, shown at %s."
 msgstr ""
 
-#: includes/class-my-site.php:300
+#: includes/class-my-site.php:349
 msgid "We look at each one and approve it by hand."
 msgstr ""
 
-#: includes/class-my-site.php:304
+#: includes/class-my-site.php:353
 msgid "Add the AstraVita menu to your page: paste this line into the head of index.html. On other pages too, if you want the menu there."
 msgstr ""
 
-#: includes/class-my-site.php:306
-#: includes/class-my-site.php:310
-#: includes/class-my-site.php:328
+#: includes/class-my-site.php:355
+#: includes/class-my-site.php:359
+#: includes/class-my-site.php:377
 msgid "Copied"
 msgstr ""
 
-#: includes/class-my-site.php:306
-#: includes/class-my-site.php:310
-#: includes/class-my-site.php:328
+#: includes/class-my-site.php:355
+#: includes/class-my-site.php:359
+#: includes/class-my-site.php:377
 msgid "Copy"
 msgstr ""
 
-#: includes/class-my-site.php:308
+#: includes/class-my-site.php:357
 msgid "In your GitHub repository open Settings → Pages."
 msgstr ""
 
-#: includes/class-my-site.php:308
+#: includes/class-my-site.php:357
 msgid "Open it on GitHub"
 msgstr ""
 
-#: includes/class-my-site.php:309
+#: includes/class-my-site.php:358
 msgid "Under Branch choose main and / (root), then save. Your page must be in the main branch, and the repository must be public."
 msgstr ""
 
-#: includes/class-my-site.php:310
+#: includes/class-my-site.php:359
 msgid "Under Custom domain enter this address and save:"
 msgstr ""
 
-#: includes/class-my-site.php:311
+#: includes/class-my-site.php:360
 msgid "Paste the repository link below and press Save. We check your page and connect it."
 msgstr ""
 
-#: includes/class-my-site.php:312
+#: includes/class-my-site.php:361
 msgid "Later, when GitHub allows it, tick Enforce HTTPS there."
 msgstr ""
 
-#: includes/class-my-site.php:314
+#: includes/class-my-site.php:363
 #: includes/class-network-admin.php:231
 msgid "Repository link"
 msgstr ""
 
-#: includes/class-my-site.php:316
+#: includes/class-my-site.php:365
 msgid "Keep the menu code on your page. We look for it every day at midday."
 msgstr ""
 
-#: includes/class-my-site.php:321
+#: includes/class-my-site.php:370
 msgid "Save"
 msgstr ""
 
-#: includes/class-my-site.php:324
+#: includes/class-my-site.php:373
 msgid "I have my own domain"
 msgstr ""
 
-#: includes/class-my-site.php:325
+#: includes/class-my-site.php:374
 msgid "Your own domain, such as anna.lv, can send visitors here. You set it up where you bought the domain:"
 msgstr ""
 
-#: includes/class-my-site.php:327
+#: includes/class-my-site.php:376
 msgid "Log in there and open your domain. Look for Redirect or Forwarding."
 msgstr ""
 
-#: includes/class-my-site.php:328
+#: includes/class-my-site.php:377
 msgid "Redirect the domain to this address:"
 msgstr ""
 
-#: includes/class-my-site.php:329
+#: includes/class-my-site.php:378
 msgid "If it asks for a type, choose 302 (temporary), so you can change it later."
 msgstr ""
 
-#: includes/class-my-site.php:330
+#: includes/class-my-site.php:379
 msgid "Do the same for the address with www. It can take a few hours to work."
 msgstr ""
 
-#: includes/class-my-site.php:332
+#: includes/class-my-site.php:381
 msgid "Use a redirect, not a CNAME record: with a CNAME visitors would see an error. In GitHub keep the AstraVita address as the custom domain, because GitHub allows only one."
 msgstr ""
 
@@ -443,7 +502,7 @@ msgstr ""
 #. translators: %s: domain
 #: includes/class-network-admin.php:138
 #, php-format
-msgid "There is no DNS record for *.%s, so WordPress sites of members cannot be opened and nobody can create one. GitHub sites work without it."
+msgid "There is no DNS record for *.%s, or it does not lead to this WordPress, so members' WordPress sites cannot be opened and nobody can create one. GitHub sites work without it."
 msgstr ""
 
 #: includes/class-network-admin.php:141

@@ -31,3 +31,54 @@ document.querySelectorAll( '.avsn form' ).forEach( ( form ) => form.addEventList
 	setTimeout( () => { button.disabled = true; } );
 } ) );
 window.addEventListener( 'pageshow', () => document.querySelectorAll( '.avsn [type=submit]' ).forEach( ( b ) => { b.disabled = false; } ) );
+
+// The address follows the title until somebody types their own, and we say whether it is free.
+( () => {
+	const name = document.querySelector( '[data-avsn-check]' );
+	if ( ! name ) {
+		return;
+	}
+	const title = document.getElementById( 'avsn-title' );
+	const free = document.querySelector( '.avsn-free' );
+	const form = name.form;
+	const tidy = ( t ) => t.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toLowerCase().replace( /[^a-z0-9]+/g, '-' ).replace( /^-+/, '' ).slice( 0, 30 );
+	let own = '' !== name.value;
+	let wait;
+	let asked = 0;
+	const check = () => {
+		clearTimeout( wait );
+		free.textContent = '';
+		if ( name.value.length < 3 ) {
+			return;
+		}
+		wait = setTimeout( async () => {
+			const mine = ++asked;
+			const body = new URLSearchParams( { action: 'avsn_name', handle: name.value, _ajax_nonce: form.elements._wpnonce.value } );
+			try {
+				const answer = await ( await fetch( name.dataset.avsnCheck, { method: 'POST', body, credentials: 'same-origin' } ) ).json();
+				if ( mine === asked ) {
+					free.textContent = answer.bad || free.dataset.free;
+					free.classList.toggle( 'is-bad', !! answer.bad );
+				}
+			} catch ( e ) {} // The server checks again on saving.
+		}, 400 );
+	};
+	title.addEventListener( 'input', () => {
+		if ( ! own ) {
+			name.value = tidy( title.value ).replace( /-+$/, '' );
+			check();
+		}
+	} );
+	name.addEventListener( 'input', () => {
+		own = '' !== name.value;
+		const typed = tidy( name.value );
+		if ( typed !== name.value ) {
+			name.value = typed;
+		}
+		check();
+	} );
+	if ( name.value || title.value ) {
+		name.value = name.value || tidy( title.value ).replace( /-+$/, '' );
+		check();
+	}
+} )();

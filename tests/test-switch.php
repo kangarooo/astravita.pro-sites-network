@@ -483,7 +483,7 @@ delete_user_meta( $q, 'avid_kid' );
 check( code( AVSN_Switcher::to_github( $q, 'octo', 'ask' ) ), 'avsn_off', 'switched off: nobody can ask' );
 
 if ( class_exists( 'AVPG_Page' ) ) { // The Pages plugin is private, so GitHub's own test run skips this.
-	foreach ( array( 'jumtins', 'othertown', 'www' ) as $x ) {
+	foreach ( array( 'jumtins', 'othertown', 'www', 'second-one', 'third-one', 'fourth-one' ) as $x ) {
 		$old_page = AVPG_People::page_of( $x );
 		if ( $old_page ) { wp_delete_post( $old_page, true ); }
 		AVPG_People::free( $x );
@@ -500,7 +500,13 @@ if ( class_exists( 'AVPG_Page' ) ) { // The Pages plugin is private, so GitHub's
 	check( code( AVSN_Switcher::to_github( $o1, 'octo', 'x' ) ), 'avsn_verify', 'and for asking about GitHub too' );
 	remove_filter( 'avsn_smart_id_ready', '__return_true' );
 	$pg = AVSN_Guide::make( $o1, 'Jumtiņš', '', 'place', 'Culture' );
-	check( array( is_int( $pg ), AVPG_People::name_of( (int) $pg ), get_post_status( $pg ) ), array( true, 'jumtins', 'pending' ), 'page made from its title, waits for approval' );
+	check( array( is_int( $pg ), AVPG_People::name_of( (int) $pg ), get_post_status( $pg ) ), array( true, 'jumtins', 'publish' ), 'page made from its title and open at once' );
+	check( str_contains( AVSN_My_Site::own_list( $o1 ), 'jumtins.avtest.test' ), true, 'page: on its owner\'s list at once, with its address' );
+	check( str_contains( AVSN_My_Site::site_list( $o1 ), 'jumtins.avtest.test' ), true, 'page: visitors of the profile see it too' );
+	check( AVPG_Page::may_edit( $pg, $o1 ), true, 'page: its owner can edit it before Smart-ID is set up' );
+	check( apply_filters( 'avpg_new_url', '' ), AVSN_Guide::url(), 'page: the Pages plugin sends people to the guide' );
+	check( is_int( AVSN_Guide::make( $o1, 'Second one', '', 'ngo', 'x' ) ) && is_int( AVSN_Guide::make( $o1, 'Third one', '', 'ngo', 'x' ) ) ? code( AVSN_Guide::make( $o1, 'Fourth one', '', 'ngo', 'x' ) ) : 'not made', 'avsn_three', 'page: three pages without Smart-ID' );
+	foreach ( array( 'second-one', 'third-one' ) as $x ) { wp_delete_post( AVPG_People::page_of( $x ), true ); }
 	check( code( AVSN_Switcher::to_github( $o2, 'octo', 'jumtins', $pg ) ), 'avsn_not_allowed', 'page: only its owner chooses the website' );
 	$gh['https://octo.github.io/jumtins/'] = array( 301, 'http://jumtins.avtest.test/' );
 	$GLOBALS['avsn_live'] = array( 'jumtins.avtest.test' ); // Already works; DNS shows no CNAME because of the proxy.
@@ -530,7 +536,15 @@ if ( class_exists( 'AVPG_Page' ) ) { // The Pages plugin is private, so GitHub's
 	wp_delete_post( $pg2, true );
 	wp_set_current_user( $o1 );
 	$_GET['for'] = '';
-	check( str_contains( AVSN_Guide::show(), 'For me' ), true, 'guide: first question' );
+	if ( function_exists( 'bp_is_active' ) && bp_is_active( 'groups' ) ) {
+		$bpg             = groups_create_group( array( 'creator_id' => $o1, 'name' => 'Test runners', 'description' => 'x', 'status' => 'public' ) );
+		$GLOBALS['post'] = get_post( (int) get_option( 'avsn_guide_page' ) ); // As on the guide itself.
+		check( count( AVSN_Guide::own_groups( $o1 ) ), 1, 'a BuddyPress group without a page is offered one' );
+		groups_update_groupmeta( $bpg, 'avsn_page', $GLOBALS['post']->ID );
+		check( count( AVSN_Guide::own_groups( $o1 ) ), 0, 'and not again once it has one' );
+		groups_delete_group( $bpg );
+	}
+	check( str_contains( AVSN_Guide::show(), 'kind=business' ), true, 'guide: kinds of pages to choose from' );
 	$_GET['for'] = 'me';
 	check( str_contains( AVSN_Guide::show(), 'value="github"' ), true, 'guide: choice for me' );
 	unset( $_GET['for'] );

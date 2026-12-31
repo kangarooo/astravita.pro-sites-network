@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (2026-12-31)
+
+- The guide starts with the kind of page: website for me, group, project, party, NGO, business, house or place.
+- The name field shows `.astravita.pro` and says at once whether the address is free.
+- Pages open at once. Without Smart-ID a member can make 3.
+- The Sites tab lists all pages, groups and websites a member runs, with their addresses, and makes new ones.
+- A BuddyPress group can get a page and website.
+- "Make a page" on Pages and "Create a group" lead to the guide instead of nowhere for members without Smart-ID.
+- WordPress sites open only when the `*` record really leads to this WordPress; a rule at the DNS service that forwards to `?avsn_profile=name` is recognised for profiles and pages.
+
 ## 0.5.0 (2026-12-31)
 
 - "Create your page" guide (`/create-page/`): for yourself, or for a group, project, business or place (AstraVita Pages). Opened from the menu's Create, the Sites tab and the page itself.

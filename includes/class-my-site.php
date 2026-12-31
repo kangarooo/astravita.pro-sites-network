@@ -47,14 +47,52 @@ final class AVSN_My_Site {
 
 	public static function tab_content(): void {
 		$user_id = (int) bp_displayed_user_id();
-		$list    = self::site_list( $user_id );
-		// phpcs:disable WordPress.Security.EscapeOutput -- escaped in site_list() and render().
-		if ( get_current_user_id() === $user_id ) {
-			echo $list . self::render() . '<p class="avsn-do"><a class="avsn-btn" href="' . esc_url( AVSN_Guide::url( AVSN_Guide::has_pages() ? 'new' : '' ) ) . '">' . esc_html__( 'Make a page for a group, project or business', 'astravita-sites-network' ) . '</a></p>';
-		} else {
-			echo $list ?: '<p>' . esc_html__( 'This member has no site yet.', 'astravita-sites-network' ) . '</p>';
+		// phpcs:disable WordPress.Security.EscapeOutput -- escaped in the functions.
+		if ( get_current_user_id() !== $user_id ) {
+			echo self::site_list( $user_id ) ?: '<p>' . esc_html__( 'This member has no site yet.', 'astravita-sites-network' ) . '</p>';
+			return;
 		}
+		echo self::own_list( $user_id );
+		if ( AVSN_Switcher::may_use( $user_id ) && AVSN_Guide::has_pages() ) {
+			echo '<div class="avsn"><h2>' . esc_html__( 'Make a page', 'astravita-sites-network' ) . '</h2>' . AVSN_Guide::make_cards() . '</div>';
+		}
+		echo '<h2>' . esc_html__( 'Website for me', 'astravita-sites-network' ) . '</h2>' . self::render();
 		// phpcs:enable
+	}
+
+	/** Everything this member runs, with its address: pages, groups and other sites. */
+	public static function own_list( int $user_id ): string {
+		$out  = '';
+		$name = array( 'profile' => __( 'AstraVita page', 'astravita-sites-network' ), 'wordpress' => __( 'WordPress site', 'astravita-sites-network' ), 'github' => __( 'GitHub site', 'astravita-sites-network' ) );
+		$item = static fn( string $title, string $kind, string $address, string $links ): string => '<li><strong>' . esc_html( $title ) . '</strong> <span>' . esc_html( $kind ) . '</span>' . $address . '<span class="avsn-links">' . $links . '</span></li>';
+		$link = static fn( string $url, string $text, string $of ): string => '<a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '<span class="screen-reader-text">: ' . esc_html( $of ) . '</span></a> ';
+		$done = array();
+		foreach ( AVSN_Guide::own_pages( $user_id ) as $id ) {
+			$page   = AVPG_People::name_of( $id );
+			$row    = AVSN_Names::get( $page );
+			$mode   = $row && $row->page_id === $id ? $row->mode : 'profile';
+			$done[] = $page;
+			$title  = get_the_title( $id );
+			$kind   = ( AVPG_Page::kinds()[ AVPG_Page::facts( $id )['kind'] ] ?? '' ) . ( 'pending' === get_post_status( $id ) ? ' · ' . __( 'an editor is looking at it', 'astravita-sites-network' ) : '' );
+			$out   .= $item( $title, $kind, self::address( $page, $mode, (string) get_permalink( $id ), $name[ $mode ] ), $link( (string) get_permalink( $id ), __( 'Open the page', 'astravita-sites-network' ), $title ) . $link( AVSN_Guide::url( (string) $id ), __( 'Choose the website', 'astravita-sites-network' ), $title ) );
+		}
+		foreach ( AVSN_Guide::own_groups( $user_id ) as $group ) {
+			$out .= $item( $group->name, __( 'Group', 'astravita-sites-network' ), '', $link( bp_get_group_url( $group ), __( 'Open the group', 'astravita-sites-network' ), $group->name ) . $link( add_query_arg( array( 'kind' => 'group', 'group' => (int) $group->id ), AVSN_Guide::url( 'new' ) ), __( 'Get a page and website', 'astravita-sites-network' ), $group->name ) );
+		}
+		$own = get_userdata( $user_id )->user_login ?? '';
+		foreach ( AVSN_Names::sites_of( $user_id ) as $row ) {
+			if ( ! in_array( $row->name, $done, true ) && $row->name !== $own ) {
+				$out .= $item( $row->name, $name[ $row->mode ], self::address( $row->name, $row->mode, '', '' ), '' );
+			}
+		}
+		return $out ? '<div class="avsn"><h2>' . esc_html__( 'My pages and websites', 'astravita-sites-network' ) . '</h2><ul class="avsn-mine">' . $out . '</ul></div>' : '';
+	}
+
+	/** name.astravita.pro, as a link that opens something today. */
+	private static function address( string $name, string $mode, string $page_url, string $shows ): string {
+		$host = AVSN_Names::host( $name );
+		$url  = 'profile' === $mode && ! AVSN_DNS::addresses() ? $page_url : ( is_ssl() ? 'https://' : 'http://' ) . $host . '/';
+		return '<span class="avsn-host"><a href="' . esc_url( $url ) . '">' . esc_html( $host ) . '</a>' . ( $shows ? ' · ' . esc_html( $shows ) : '' ) . '</span>';
 	}
 
 	/** Old links and the toolbar still lead to /blogs/. */
@@ -68,10 +106,18 @@ final class AVSN_My_Site {
 	/** Empty when the member has no site. */
 	public static function site_list( int $user_id ): string {
 		$out = '';
+		$seen = array();
 		foreach ( AVSN_Names::sites_of( $user_id ) as $row ) {
-			$host = AVSN_Names::host( $row->name );
+			$host   = AVSN_Names::host( $row->name );
+			$seen[] = $row->name;
 			$out .= '<li><a href="' . esc_url( ( is_ssl() ? 'https://' : 'http://' ) . $host . '/' ) . '">' . esc_html( $host ) . '</a> <span>'
 				. ( 'github' === $row->mode ? esc_html__( 'GitHub site', 'astravita-sites-network' ) : esc_html__( 'WordPress site', 'astravita-sites-network' ) ) . '</span></li>';
+		}
+		foreach ( AVSN_Guide::own_pages( $user_id ) as $id ) {
+			$page = AVPG_People::name_of( $id );
+			if ( 'publish' === get_post_status( $id ) && ! in_array( $page, $seen, true ) ) {
+				$out .= '<li>' . self::address( $page, 'profile', (string) get_permalink( $id ), get_the_title( $id ) ) . '</li>';
+			}
 		}
 		return $out ? '<ul class="avsn-sites">' . $out . '</ul>' : '';
 	}
@@ -219,13 +265,8 @@ final class AVSN_My_Site {
 		}
 		// Without the * DNS record a name with nothing connected can't be opened: show the page itself.
 		$url   = ( is_ssl() ? 'https://' : 'http://' ) . $host . '/';
-		$shown = $host;
-		if ( 'profile' === $row->mode && false === AVSN_DNS::wildcard() ) {
+		if ( 'profile' === $row->mode && ! AVSN_DNS::addresses() ) {
 			$url   = $page_id ? (string) get_permalink( $page_id ) : AVSN_Router::profile_url( wp_get_current_user() );
-			$shown = (string) preg_replace( '~^https?://~', '', untrailingslashit( $url ) );
-			if ( $page_id && 'publish' !== get_post_status( $page_id ) ) {
-				$shown = '@' . $row->name;
-			}
 		}
 		$bad     = $failed && ( 'avsn_input' === $msg['code'] || str_starts_with( $msg['code'], 'avsn_github_' ) );
 		$repo    = AVSN_GitHub::from_link( $link );
@@ -238,7 +279,7 @@ final class AVSN_My_Site {
 				<p id="avsn-msg" tabindex="-1" class="avsn-msg <?php echo $msg['ok'] ? 'is-ok' : 'is-error'; ?>" role="<?php echo $msg['ok'] ? 'status' : 'alert'; ?>"><?php echo esc_html( $msg['text'] ); ?></p>
 			<?php endif; ?>
 			<p class="avsn-now">
-				<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $shown ); ?></a>
+				<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $host ); ?></a>
 				<span>
 				<?php
 				/* translators: %s: Profile, WordPress site or GitHub site */
@@ -246,6 +287,14 @@ final class AVSN_My_Site {
 				?>
 				</span>
 			</p>
+			<?php if ( 'profile' === $row->mode && ! AVSN_DNS::addresses() ) : ?>
+				<p>
+				<?php
+				/* translators: 1: address such as anna.astravita.pro, 2: address that works today */
+				echo esc_html( sprintf( __( '%1$s is yours. We are still switching these addresses on; until then people can use %2$s', 'astravita-sites-network' ), $host, preg_replace( '~^https?://~', '', untrailingslashit( $url ) ) ) );
+				?>
+				</p>
+			<?php endif; ?>
 			<?php if ( $page_id && 'pending' === get_post_status( $page_id ) ) : ?>
 				<p class="avsn-msg"><?php esc_html_e( 'An editor will look at this page before others can see it. You can choose its website already.', 'astravita-sites-network' ); ?></p>
 			<?php endif; ?>
