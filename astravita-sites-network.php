@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/kangarooo/astravita.pro-sites-network
  * Network:           true
  * Description:       My Site: every member chooses what their subdomain shows - their profile, a WordPress site or their own GitHub Pages site.
- * Version:           0.4.0
+ * Version:           0.5.0
  * Requires at least: 6.4
  * Requires PHP:      8.2
  * Author:            AstraVita
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const AVSN_VERSION = '0.4.0';
+const AVSN_VERSION = '0.5.0';
 const AVSN_FILE    = __FILE__;
 define( 'AVSN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AVSN_URL', plugin_dir_url( __FILE__ ) );
@@ -27,6 +27,7 @@ require_once AVSN_DIR . 'includes/class-github.php';
 require_once AVSN_DIR . 'includes/class-switcher.php';
 require_once AVSN_DIR . 'includes/class-router.php';
 require_once AVSN_DIR . 'includes/class-my-site.php';
+require_once AVSN_DIR . 'includes/class-guide.php';
 require_once AVSN_DIR . 'includes/class-network-admin.php';
 
 register_activation_hook( __FILE__, 'avsn_activate' );
@@ -61,6 +62,7 @@ if ( is_multisite() ) {
 	AVSN_Switcher::init();
 	AVSN_Router::init();
 	AVSN_My_Site::init();
+	AVSN_Guide::init();
 	AVSN_Network_Admin::init();
 } else {
 	add_action(

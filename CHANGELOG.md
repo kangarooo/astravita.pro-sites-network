@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-31)
+
+- "Create your page" guide (`/create-page/`): for yourself, or for a group, project, business or place (AstraVita Pages). Opened from the menu's Create, the Sites tab and the page itself.
+- An AstraVita Page can show its own GitHub site at `name.astravita.pro`.
+- Members ask for a GitHub site; the network admin approves or declines it. A new page opens with the same approval. Until Smart-ID is set up, this approval counts instead of Smart-ID.
+- Cloudflare needs only an API token: the zone ID is found with it. Saving adds and deletes a test record.
+- Instructions for sending an own domain to the AstraVita address.
+- Addresses that already work behind Cloudflare's proxy are recognised.
+- English only. Texts stay ready for a translation plugin; the Latvian files are removed.
+
 ## 0.4.0 (2026-12-31)
 
 - One Sites tab on every profile replaces BuddyPress' tab and also shows GitHub sites. Unverified members read why they can't choose yet.

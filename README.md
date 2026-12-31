@@ -8,12 +8,15 @@ WordPress Multisite plugin for astravita.pro. Every member chooses what `usernam
 | **WordPress site** | Their own site on the network, with one of the allowed themes. |
 | **GitHub site** | Their GitHub Pages site at the same address (CNAME, not a redirect). |
 
+Groups, projects, businesses and places have an AstraVita Page (plugin AstraVita Pages); its owner makes the same choice for the page's name, between the page and a GitHub site.
+
 Switching away from WordPress hides the site and never deletes it.
 
 ## Needs
 
 - WordPress Multisite with **subdomains**, PHP 8.2+
-- [AstraVita ID](https://github.com/kangarooo/astravita-id): only Smart-ID verified 16+ members can choose, and it creates the WordPress sites
+- [AstraVita ID](https://github.com/kangarooo/astravita-id): it creates the WordPress sites, only for Smart-ID verified 16+ members. Until Smart-ID is set up there, the network admin's approval counts for new pages and GitHub sites
+- [AstraVita Pages](https://github.com/kangarooo/astravita.pro-pages), optional: pages for groups, projects, businesses and places
 - [AstraVita menu](https://github.com/kangarooo/astravita-meta-menu) 0.3 or newer: GitHub pages must show it, so without it nobody can connect
 - A `*` DNS record and a wildcard certificate that point to the WordPress server. **Never point `*` to GitHub.**
 
@@ -22,19 +25,20 @@ Switching away from WordPress hides the site and never deletes it.
 1. Network-activate the plugin.
 2. **Network Admin → Sites → Member names**: choose how DNS records are made.
    - *By hand* (default): the page lists each record to add or delete. Press **Check now** afterwards.
-   - *Cloudflare*: zone ID and an API token with "DNS Write" for this zone only.
+   - *Cloudflare*: an API token for this zone only, with Zone → DNS → Edit and Zone → Zone → Read. The zone ID is found with it. Saving adds and deletes a test record.
    - *Hostinger*: an API token from hPanel.
 3. Better, keep the token in `wp-config.php`:
    ```php
    define( 'AVSN_CF_TOKEN', '...' );        // or
    define( 'AVSN_HOSTINGER_TOKEN', '...' );
    ```
-4. Choose who can connect GitHub: nobody, only network admins (default, for testing) or all verified members.
+4. Choose who can connect GitHub: nobody, after your approval (default), or at once for verified members and approved pages. Requests wait at the top of the page; the menu shows how many.
 5. Every BuddyPress profile has a **Sites** tab with that member's sites; members make their choice on their own. They also find it under **Profile → My Site** in the dashboard, in the AstraVita bar, or on any main-site page with `[astravita_my_site]`.
+6. The guide for new pages is `/create-page/` (`[astravita_create_page]`), made by the plugin.
 
 ## Before opening GitHub sites to everyone
 
-- **Login cookies.** A subdomain network shares its login cookies with every subdomain, so browsers also send them to members' GitHub pages. `define( 'COOKIE_DOMAIN', '' );` limits them to the site where the person logged in, but then members must log in again on their WordPress subdomain. AstraVita ID needs a sign-in step for that first.
+- **Login cookies.** A subdomain network shares its login cookies with every subdomain, so browsers also send them to members' GitHub pages. `define( 'COOKIE_DOMAIN', '' );` limits them to the site where the person logged in, but then members must log in again on their WordPress subdomain. AstraVita ID needs a sign-in step for that first. Until then approve only people you trust: a page can change after it was approved.
 - **Do not verify the main domain in your own GitHub account.** It also covers direct subdomains, which should stop members from using theirs.
 
 ## How GitHub is connected
@@ -59,7 +63,7 @@ Only one change per name runs at a time, and each member gets ten GitHub tries i
 
 ## Languages
 
-English and Latvian. After changing texts, update the files in `languages/`.
+English only. All texts go through WordPress' translation functions, and `languages/astravita-sites-network.pot` lists them, so a translation plugin can translate them. Don't add translations here.
 
 ## For other plugins
 

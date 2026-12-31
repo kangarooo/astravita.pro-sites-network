@@ -4,13 +4,13 @@ defined( 'ABSPATH' ) || exit;
 /**
  * One row per member name: what the name shows, and which DNS record exists for it.
  *
- * dns_status: none | adding (record wanted) | active | removing (record must go)
+ * dns_status: none | asked (waits for the admin's approval) | adding (record wanted) | active | removing (record must go)
  * | external (an address that existed before; listed and reserved, never changed or checked).
  * Rows outlive a deleted account while their DNS record still has to be removed.
  */
 final class AVSN_Names {
 
-	private const DB_VERSION = '3';
+	private const DB_VERSION = '4';
 
 	public static function init(): void {
 		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_install' ) );
@@ -37,6 +37,8 @@ final class AVSN_Names {
 			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			mode varchar(12) NOT NULL DEFAULT 'profile',
 			site_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			page_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			approved varchar(140) NOT NULL DEFAULT '',
 			gh_user varchar(39) NOT NULL DEFAULT '',
 			gh_repo varchar(100) NOT NULL DEFAULT '',
 			dns_target varchar(255) NOT NULL DEFAULT '',
@@ -80,6 +82,13 @@ final class AVSN_Names {
 		return $row ? self::cast( $row ) : null;
 	}
 
+	public static function by_page( int $page_id ): ?object {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $page_id ? $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE page_id = %d', $page_id ) ) : null;
+		return $row ? self::cast( $row ) : null;
+	}
+
 	/** The member's row; created on first use from what already exists. Null = name not usable. */
 	public static function for_user( int $user_id ): ?object {
 		$user = get_userdata( $user_id );
@@ -88,7 +97,7 @@ final class AVSN_Names {
 			return null;
 		}
 		$row = self::get( $name );
-		if ( $row && $row->user_id === $user_id ) {
+		if ( $row && $row->user_id === $user_id && ! $row->page_id ) {
 			return $row;
 		}
 		if ( $row ) { // Left by a deleted account with the same name: usable once its record is gone.
@@ -117,6 +126,45 @@ final class AVSN_Names {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE user_id = %d AND (mode <> 'profile' OR dns_status = 'external') ORDER BY name", $user_id ) ) );
+	}
+
+	/** The row of an AstraVita Page; $user_id is the owner who opens it. Null = its name can't be an address. */
+	public static function for_page( int $page_id, int $user_id ): ?object {
+		$name = self::from_login( AVPG_People::name_of( $page_id ) );
+		if ( ! $name ) {
+			return null;
+		}
+		$row = self::get( $name );
+		if ( $row && ! $row->page_id && $row->user_id === $user_id && 'external' === $row->dns_status ) {
+			// An address the admin had already added for this owner: from now on it belongs to the page.
+			$known = '' !== $row->gh_user;
+			self::save(
+				$name,
+				array(
+					'page_id'    => $page_id,
+					'mode'       => $known ? 'github' : 'profile',
+					'dns_status' => $known ? 'active' : 'none',
+					'dns_target' => $known ? AVSN_GitHub::target( $row->gh_user ) : '',
+					'approved'   => $known ? "$row->gh_user/$row->gh_repo" : '',
+				)
+			);
+			return self::get( $name );
+		}
+		if ( $row ) {
+			return $row->page_id === $page_id ? $row : null;
+		}
+		if ( get_user_by( 'login', $name ) ) { // A username's address is chosen on that member's own profile.
+			return null;
+		}
+		self::save( $name, array( 'user_id' => $user_id, 'page_id' => $page_id ) );
+		return self::get( $name );
+	}
+
+	/** @return list<string> */
+	public static function names_not_of( int $user_id ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_col( $wpdb->prepare( 'SELECT name FROM ' . self::table() . ' WHERE user_id <> %d', $user_id ) );
 	}
 
 	public static function save( string $name, array $data ): void {
@@ -148,7 +196,7 @@ final class AVSN_Names {
 		global $wpdb;
 		$sql = array(
 			'active'  => "dns_status = 'active'",
-			'waiting' => "dns_status IN ('adding','removing')",
+			'waiting' => "dns_status IN ('adding','removing','asked')",
 		);
 		// phpcs:ignore WordPress.DB.PreparedSQL
 		return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::table() . ' WHERE ' . $sql[ $where ] );
@@ -196,6 +244,7 @@ final class AVSN_Names {
 	private static function cast( object $row ): object {
 		$row->user_id = (int) $row->user_id;
 		$row->site_id = (int) $row->site_id;
+		$row->page_id = (int) $row->page_id;
 		$row->fails   = (int) $row->fails;
 		$row->told    = (int) $row->told;
 		$row->menu_fails = (int) $row->menu_fails;

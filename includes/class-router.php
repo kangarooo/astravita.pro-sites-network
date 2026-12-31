@@ -47,6 +47,12 @@ final class AVSN_Router {
 	}
 
 	private static function send_to_profile( string $login ): void {
+		$page = AVSN_Names::from_login( $login ) && AVSN_Guide::has_pages() ? AVPG_People::page_of( $login ) : 0;
+		if ( $page && 'publish' === get_post_status( $page ) && ! get_user_by( 'login', $login ) ) {
+			nocache_headers();
+			wp_safe_redirect( (string) get_permalink( $page ) );
+			exit;
+		}
 		$user = AVSN_Names::from_login( $login ) ? get_user_by( 'login', $login ) : false; // Reserved names such as admin give nothing away.
 		if ( ! $user || ! empty( $user->spam ) ) {
 			return;

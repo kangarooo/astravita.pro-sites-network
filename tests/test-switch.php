@@ -37,6 +37,9 @@ add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$gh
 	$h     = wp_parse_url( $url, PHP_URL_HOST );
 	if ( 'raw.githubusercontent.com' === $h || str_ends_with( $h, '.avtest.test' ) ) { // A repo's files, or a connected live page.
 		$GLOBALS['avsn_pages_asked'][] = $url;
+		if ( in_array( $h, $GLOBALS['avsn_live'] ?? array(), true ) ) {
+			return $reply( 200, $GLOBALS['avsn_page'], array( 'x-github-request-id' => 'A:B' ) );
+		}
 		$a = $GLOBALS['avsn_pages'][ $url ] ?? ( str_contains( $url, '/index.html' ) || str_ends_with( $h, '.avtest.test' ) ? $GLOBALS['avsn_page'] : 404 );
 		return is_int( $a ) ? ( $a ? $reply( $a ) : new WP_Error( 'x', 'timeout' ) ) : $reply( 200, $a );
 	}
@@ -50,6 +53,12 @@ add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$gh
 	}
 	$body = json_decode( (string) $args['body'], true );
 	if ( 'api.cloudflare.com' === $h ) {
+		if ( str_contains( $url, '/zones?' ) ) {
+			return $reply( 200, array( 'success' => true, 'result' => $GLOBALS['avsn_zones'] ?? array() ) );
+		}
+		if ( ! empty( $GLOBALS['avsn_read_only'] ) && 'GET' !== $args['method'] ) {
+			return $reply( 403, array( 'success' => false, 'errors' => array( array( 'message' => 'Authentication error' ) ) ) );
+		}
 		if ( 'GET' === $args['method'] ) {
 			return $reply( 200, array( 'success' => true, 'result' => $cf ) ); // Ignores the filter on purpose.
 		}
@@ -164,7 +173,8 @@ check( code( AVSN_Switcher::to_github( $u, 'octo', 'site' ) ), 'avsn_suspended',
 
 /* ---- who may choose ---- */
 $x = fresh( 'unverified', false );
-check( code( AVSN_Switcher::to_github( $x, 'octo', 'site' ) ), 'avsn_not_allowed', 'unverified member refused' );
+check( code( AVSN_Switcher::to_github( $x, 'octo', 'site' ) ), 'avsn_github_not_set', 'unverified member may ask, after the same checks' );
+check( code( AVSN_Switcher::to_wordpress( $x ) ), 'avsn_not_allowed', 'but gets no WordPress site' );
 $o = fresh( 'occupied' );
 $oid = wpmu_create_blog( 'occupied.avtest.test', '/', 'Other', 1 );
 check( code( AVSN_Switcher::to_github( $o, 'octo', 'site' ) ), 'avsn_occupied', 'address used by another site refused' );
@@ -242,7 +252,10 @@ check( array( row( 'hiddenuser' )->mode, row( 'hiddenuser' )->site_id ), array( 
 delete_site_option( 'avsn_settings' );
 $m = fresh( 'plainmember' );
 $gh['https://octo.github.io/plain/'] = array( 301, 'https://plainmember.avtest.test/' );
-check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), 'avsn_off', 'fresh install: GitHub closed for members' );
+check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), true, 'fresh install: a member can ask' );
+check( array( row( 'plainmember' )->mode, row( 'plainmember' )->dns_status ), array( 'profile', 'asked' ), 'and nothing is connected before approval' );
+AVSN_Switcher::to_profile( $m );
+check( row( 'plainmember' )->dns_status, 'none', 'a request can be taken back' );
 grant_super_admin( $m );
 check( code( AVSN_Switcher::to_github( $m, 'octo', 'plain' ) ), true, 'fresh install: a network admin can test it' );
 AVSN_Switcher::to_profile( $m );
@@ -431,9 +444,125 @@ check( AVSN_Switcher::remove_external( 'giftsite' ), true, 'added address remove
 check( $cf, $records, 'its DNS record stays' );
 $no = fresh( 'notverified', false );
 wp_set_current_user( $no );
-check( str_contains( AVSN_My_Site::shortcode(), 'Smart-ID' ), true, 'an unverified member reads why there is no choice yet' );
+check( str_contains( AVSN_My_Site::shortcode(), 'Smart-ID' ), true, 'an unverified member reads what WordPress needs' );
+check( str_contains( AVSN_My_Site::shortcode(), 'approve' ), true, 'and that GitHub pages are approved by hand' );
 wp_set_current_user( 0 );
 $set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
+
+/* ================================================================ 0.5: approval and Pages */
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't', 'allow_github' => 'admins' ) );
+$q = fresh( 'askmember', false );
+$gh['https://octo.github.io/ask/'] = array( 301, 'https://askmember.avtest.test/' );
+$records = $cf;
+$mails   = array();
+check( code( AVSN_Switcher::to_github( $q, 'octo', 'ask' ) ), true, 'unverified member asks' );
+check( array( row( 'askmember' )->dns_status, $cf, in_array( get_site_option( 'admin_email' ), $mails, true ) ), array( 'asked', $records, true ), 'DNS untouched, admin told' );
+AVSN_Switcher::tick();
+check( row( 'askmember' )->dns_status, 'asked', 'the hourly check does not approve anything' );
+$mails = array();
+check( code( AVSN_Switcher::decline( 'askmember' ) ), true, 'declined' );
+check( array( row( 'askmember' )->dns_status, $mails ), array( 'none', array( 'askmember@example.org' ) ), 'member told' );
+AVSN_Switcher::to_github( $q, 'octo', 'ask' );
+$mails = array();
+check( code( AVSN_Switcher::approve( 'askmember' ) ), true, 'approved' );
+check( array( row( 'askmember' )->mode, count( $cf ), $mails ), array( 'github', count( $records ) + 1, array( 'askmember@example.org' ) ), 'connected and told' );
+AVSN_Names::save( 'askmember', array( 'checked_at' => null ) );
+AVSN_Switcher::tick();
+check( row( 'askmember' )->mode, 'github', 'stays connected without Smart-ID: approval counts' );
+AVSN_Switcher::to_profile( $q );
+check( code( AVSN_Switcher::to_github( $q, 'octo', 'ask' ) ), true, 'same repository again' );
+check( row( 'askmember' )->mode, 'github', 'needs no second approval' );
+$gh['https://evil.github.io/ask/'] = array( 301, 'https://askmember.avtest.test/' );
+AVSN_Switcher::to_github( $q, 'evil', 'ask' );
+check( array( row( 'askmember' )->mode, row( 'askmember' )->dns_status, $cf ), array( 'profile', 'asked', $records ), 'another repository does' );
+check( code( AVSN_Switcher::approve( 'plainmember' ) ), 'avsn_input', 'only a request can be approved' );
+update_user_meta( $q, 'avid_kid', 1 );
+check( code( AVSN_Switcher::to_github( $q, 'octo', 'ask' ) ), 'avsn_not_allowed', 'children\'s accounts cannot ask' );
+$set( array( 'allow_github' => 'off' ) );
+delete_user_meta( $q, 'avid_kid' );
+check( code( AVSN_Switcher::to_github( $q, 'octo', 'ask' ) ), 'avsn_off', 'switched off: nobody can ask' );
+
+if ( class_exists( 'AVPG_Page' ) ) { // The Pages plugin is private, so GitHub's own test run skips this.
+	foreach ( array( 'jumtins', 'othertown', 'www' ) as $x ) {
+		$old_page = AVPG_People::page_of( $x );
+		if ( $old_page ) { wp_delete_post( $old_page, true ); }
+		AVPG_People::free( $x );
+		AVSN_Names::delete( $x );
+	}
+	$set( array( 'provider' => 'manual', 'allow_github' => 'admins' ) );
+	$o1 = fresh( 'pageowner', false );
+	$o2 = fresh( 'stranger', false );
+	wp_set_current_user( $o1 );
+	check( code( AVSN_Guide::make( $o1, 'Www', 'www', 'group', 'x' ) ), 'avpg_name', 'page: reserved address refused' );
+	check( code( AVSN_Guide::make( $o1, 'Jumtins', '', 'place', '' ) ), 'avsn_input', 'page: needs a few words' );
+	add_filter( 'avsn_smart_id_ready', '__return_true' );
+	check( code( AVSN_Guide::make( $o1, 'Jumtins', '', 'place', 'x' ) ), 'avsn_verify', 'page: once Smart-ID works, it is needed again' );
+	check( code( AVSN_Switcher::to_github( $o1, 'octo', 'x' ) ), 'avsn_verify', 'and for asking about GitHub too' );
+	remove_filter( 'avsn_smart_id_ready', '__return_true' );
+	$pg = AVSN_Guide::make( $o1, 'Jumtiņš', '', 'place', 'Culture' );
+	check( array( is_int( $pg ), AVPG_People::name_of( (int) $pg ), get_post_status( $pg ) ), array( true, 'jumtins', 'pending' ), 'page made from its title, waits for approval' );
+	check( code( AVSN_Switcher::to_github( $o2, 'octo', 'jumtins', $pg ) ), 'avsn_not_allowed', 'page: only its owner chooses the website' );
+	$gh['https://octo.github.io/jumtins/'] = array( 301, 'http://jumtins.avtest.test/' );
+	$GLOBALS['avsn_live'] = array( 'jumtins.avtest.test' ); // Already works; DNS shows no CNAME because of the proxy.
+	check( code( AVSN_Switcher::to_github( $o1, 'octo', 'jumtins', $pg ) ), true, 'page: owner asks' );
+	check( array( row( 'jumtins' )->page_id, row( 'jumtins' )->dns_status ), array( $pg, 'asked' ), 'page: request belongs to the page' );
+	$mails = array();
+	check( code( AVSN_Switcher::approve( 'jumtins' ) ), true, 'page: approved' );
+	check( array( get_post_status( $pg ), row( 'jumtins' )->mode, row( 'jumtins' )->dns_status ), array( 'publish', 'github', 'active' ), 'page: opened, and the working address connected without a DNS change' );
+	check( str_contains( implode( ' ', array_column( AVSN_Guide::page_tools( array(), $pg ), 'label' ) ), 'jumtins.avtest.test' ), true, 'page: shows its website' );
+	check( str_contains( AVSN_My_Site::site_list( $o1 ), 'jumtins.avtest.test' ), true, 'page: website on the owner\'s Sites tab' );
+	wp_set_current_user( $o2 );
+	check( count( AVSN_Guide::page_tools( array(), $pg ) ), 1, 'page: others see no settings link' );
+	check( in_array( 'jumtins', AVSN_Guide::taken_names( array() ), true ), true, 'page: its address is taken for others' );
+	AVSN_Switcher::to_profile( $o1, $pg );
+	check( row( 'jumtins' )->dns_status, 'removing', 'page: while GitHub still answers, the record is not called removed' );
+	$GLOBALS['avsn_live'] = array();
+	AVSN_Switcher::tick();
+	check( row( 'jumtins' )->dns_status, 'none', 'page: record gone' );
+	wp_trash_post( $pg );
+	check( code( AVSN_Switcher::to_github( $o1, 'octo', 'jumtins', $pg ) ), 'avsn_not_allowed', 'page: not after it was deleted' );
+	wp_delete_post( $pg, true );
+	check( row( 'jumtins' ), null, 'page: nothing left after deletion' );
+	AVSN_Switcher::add_external( 'othertown', 'pageowner', 'https://github.com/octo/town' );
+	wp_set_current_user( $o1 );
+	$pg2 = AVSN_Guide::make( $o1, 'Othertown', '', 'place', 'Town' );
+	check( AVSN_Names::for_page( (int) $pg2, $o1 )->mode, 'github', 'page: takes over the address its owner already had' );
+	wp_delete_post( $pg2, true );
+	wp_set_current_user( $o1 );
+	$_GET['for'] = '';
+	check( str_contains( AVSN_Guide::show(), 'For me' ), true, 'guide: first question' );
+	$_GET['for'] = 'me';
+	check( str_contains( AVSN_Guide::show(), 'value="github"' ), true, 'guide: choice for me' );
+	unset( $_GET['for'] );
+} else {
+	echo "SKIP Pages plugin is not here\n";
+}
+wp_set_current_user( 0 );
+check( str_contains( AVSN_Guide::show(), 'account' ), true, 'guide: visitors are asked to register' );
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
+
+/* ---- Cloudflare with only a token, and its test ---- */
+$set( array( 'provider' => 'manual' ) );
+$GLOBALS['avsn_zones'] = array( array( 'id' => 'aaa111', 'name' => 'other.test' ), array( 'id' => 'bbb222', 'name' => 'avtest.test' ) );
+AVSN_Settings::save( array( 'provider' => 'cloudflare', 'allow_github' => 'admins', 'cf_token' => 'tok' ) );
+check( AVSN_Settings::get( 'cf_zone_id' ), 'bbb222', 'zone ID found from the token' );
+AVSN_Settings::save( array( 'provider' => 'cloudflare', 'allow_github' => 'admins', 'cf_zone_id' => 'ccc333' ) );
+check( AVSN_Settings::get( 'cf_zone_id' ), 'ccc333', 'a zone ID typed by hand is kept' );
+$GLOBALS['avsn_zones'] = array();
+AVSN_Settings::save( array( 'provider' => 'cloudflare', 'allow_github' => 'admins', 'cf_zone_id' => '' ) );
+check( AVSN_Settings::get( 'cf_zone_id' ), '', 'not found: stays empty' );
+check( code( AVSN_DNS::test() ), 'avsn_dns', 'test: says that something is missing' );
+$set( array( 'provider' => 'cloudflare', 'cf_zone_id' => 'abc', 'cf_token' => 't' ) );
+$records = $cf;
+$sent    = array();
+check( code( AVSN_DNS::test() ), true, 'test: works' );
+check( array( $cf, array_column( $sent, 0 ) ), array( $records, array( 'GET', 'POST', 'GET', 'DELETE' ) ), 'test: adds one record and deletes it again' );
+$GLOBALS['avsn_read_only'] = true;
+check( str_contains( (string) AVSN_DNS::test()->get_error_data(), 'Authentication error' ), true, 'test: a token that may only read is noticed' );
+$GLOBALS['avsn_read_only'] = false;
+$own = fresh( 'domainowner' );
+wp_set_current_user( $own );
+check( str_contains( AVSN_My_Site::render(), 'avsn-own' ), true, 'own domain: instructions are shown' );
 
 /* ---- nothing personal is kept ---- */
 wpmu_delete_user( $ids[4] );
@@ -450,9 +579,10 @@ check( str_contains( $html, 'Under Branch choose main' ), true, 'steps say to us
 check( substr_count( $html, 'type="text"' ), 1, 'one field for the repository link' );
 check( str_contains( $html, 'aria-invalid="true"' ), true, 'wrong fields are marked for screen readers' );
 check( str_contains( $html, '<script>x' ), false, 'typed text is escaped' );
-switch_to_locale( 'lv' );
-check( str_contains( AVSN_My_Site::shortcode(), 'Ko rādīt tavā adresē?' ), true, 'the page is in Latvian for Latvian members' );
-restore_previous_locale();
+$translate = static fn( $t, $text, $domain ) => 'astravita-sites-network' === $domain ? "[$text]" : $t;
+add_filter( 'gettext', $translate, 10, 3 );
+check( str_contains( AVSN_My_Site::shortcode(), '[What should your address show?]' ), true, 'texts can be translated by a translation plugin' );
+remove_filter( 'gettext', $translate, 10 );
 wp_set_current_user( 0 );
 
 update_site_option( 'avid_settings', $avid );

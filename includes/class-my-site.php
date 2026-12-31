@@ -50,7 +50,7 @@ final class AVSN_My_Site {
 		$list    = self::site_list( $user_id );
 		// phpcs:disable WordPress.Security.EscapeOutput -- escaped in site_list() and render().
 		if ( get_current_user_id() === $user_id ) {
-			echo $list . self::render();
+			echo $list . self::render() . '<p class="avsn-do"><a class="avsn-btn" href="' . esc_url( AVSN_Guide::url( AVSN_Guide::has_pages() ? 'new' : '' ) ) . '">' . esc_html__( 'Make a page for a group, project or business', 'astravita-sites-network' ) . '</a></p>';
 		} else {
 			echo $list ?: '<p>' . esc_html__( 'This member has no site yet.', 'astravita-sites-network' ) . '</p>';
 		}
@@ -85,9 +85,15 @@ final class AVSN_My_Site {
 		return (string) apply_filters( 'avsn_my_site_url', get_admin_url( get_main_site_id(), "$parent?page=avsn-my-site" ) );
 	}
 
+	/** In the top menu, and under "Create" there. */
 	public static function bar_item( array $items ): array {
-		if ( is_user_logged_in() && AVSN_Switcher::may_choose( get_current_user_id() ) ) {
-			$items[] = array( 'label' => __( 'My Site', 'astravita-sites-network' ), 'url' => self::url(), 'icon' => 'star' );
+		if ( is_user_logged_in() && AVSN_Switcher::may_use( get_current_user_id() ) ) {
+			$items[] = array(
+				'label'  => __( 'My Site', 'astravita-sites-network' ),
+				'url'    => self::url(),
+				'icon'   => 'star',
+				'create' => array( 'label' => __( 'Page or website', 'astravita-sites-network' ), 'url' => AVSN_Guide::url() ),
+			);
 		}
 		return $items;
 	}
@@ -107,7 +113,7 @@ final class AVSN_My_Site {
 		}
 	}
 
-	private static function enqueue(): void {
+	public static function enqueue(): void {
 		wp_enqueue_style( 'avsn-my-site', AVSN_URL . 'assets/my-site.css', array(), AVSN_VERSION );
 		wp_enqueue_script( 'avsn-my-site', AVSN_URL . 'assets/my-site.js', array(), AVSN_VERSION, true );
 	}
@@ -117,18 +123,19 @@ final class AVSN_My_Site {
 	public static function handle(): void {
 		check_admin_referer( 'avsn_choose' );
 		$user_id = get_current_user_id();
+		$page_id = absint( $_POST['page_id'] ?? 0 );
 		$mode    = sanitize_key( $_POST['mode'] ?? '' );
 		$field   = static fn( string $key ): string => sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) ); // phpcs:ignore WordPress.Security -- nonce checked above, sanitized here.
 		$result  = match ( $mode ) {
-			'profile'   => AVSN_Switcher::to_profile( $user_id ),
+			'profile'   => AVSN_Switcher::to_profile( $user_id, $page_id ),
 			'wordpress' => AVSN_Switcher::to_wordpress( $user_id, $field( 'theme' ) ),
-			'github'    => self::connect( $user_id, $field( 'gh_link' ) ),
+			'github'    => self::connect( $user_id, $field( 'gh_link' ), $page_id ),
 			default     => new WP_Error( 'avsn_mode', __( 'Please choose what your address shows.', 'astravita-sites-network' ) ),
 		};
 		$message = array(
 			'ok'   => ! is_wp_error( $result ),
 			'code' => is_wp_error( $result ) ? $result->get_error_code() : '',
-			'text' => is_wp_error( $result ) ? $result->get_error_message() : self::done_text( $user_id ),
+			'text' => is_wp_error( $result ) ? $result->get_error_message() : self::done_text( $user_id, $page_id ),
 			'mode' => $mode,
 			'link' => $field( 'gh_link' ),
 		);
@@ -137,15 +144,21 @@ final class AVSN_My_Site {
 		exit;
 	}
 
-	private static function connect( int $user_id, string $link ): true|WP_Error {
+	private static function connect( int $user_id, string $link, int $page_id ): true|WP_Error {
 		$parts = AVSN_GitHub::from_link( $link );
 		return $parts
-			? AVSN_Switcher::to_github( $user_id, $parts[0], $parts[1] )
+			? AVSN_Switcher::to_github( $user_id, $parts[0], $parts[1], $page_id )
 			: new WP_Error( 'avsn_input', __( 'This is not a repository link. Copy it from your browser on GitHub, for example https://github.com/anna/my-site', 'astravita-sites-network' ) );
 	}
 
-	private static function done_text( int $user_id ): string {
-		$row = AVSN_Names::for_user( $user_id );
+	private static function done_text( int $user_id, int $page_id ): string {
+		$row = $page_id ? AVSN_Names::for_page( $page_id, $user_id ) : AVSN_Names::for_user( $user_id );
+		if ( 'asked' === $row->dns_status ) {
+			return __( 'Sent. We will look at your GitHub page and email you. Until then your address shows the same as before.', 'astravita-sites-network' );
+		}
+		if ( $page_id && 'profile' === $row->mode ) {
+			return __( 'Done. The address shows the AstraVita page.', 'astravita-sites-network' );
+		}
 		if ( 'adding' === $row->dns_status ) {
 			return __( 'We found your GitHub page. Your address will be connected soon; until then it shows the same page as before.', 'astravita-sites-network' );
 		}
@@ -170,32 +183,50 @@ final class AVSN_My_Site {
 		return self::render();
 	}
 
-	private static function render(): string {
+	/** @param int $page_id The choice for this AstraVita Page; 0 = for the member. */
+	public static function render( int $page_id = 0 ): string {
 		$user_id = get_current_user_id();
 		if ( ! $user_id ) {
 			return '<p><a href="' . esc_url( wp_login_url( (string) get_permalink() ) ) . '">' . esc_html__( 'Log in to choose your site.', 'astravita-sites-network' ) . '</a></p>';
 		}
-		if ( ! AVSN_Switcher::may_choose( $user_id ) ) {
-			return '<p class="avsn-msg">' . esc_html__( 'Here you will choose what your own address shows: your profile, a WordPress site or your GitHub page. It opens for you once you are verified with Smart-ID (16+).', 'astravita-sites-network' ) . '</p>';
+		if ( ! AVSN_Switcher::may_use( $user_id ) ) {
+			return '<p>' . esc_html__( 'This account cannot make pages.', 'astravita-sites-network' ) . '</p>';
 		}
-		$row = AVSN_Names::for_user( $user_id );
+		$row = $page_id ? AVSN_Names::for_page( $page_id, $user_id ) : AVSN_Names::for_user( $user_id );
 		if ( ! $row ) {
-			return '<p>' . esc_html__( 'Your username cannot be used as a web address.', 'astravita-sites-network' ) . '</p>';
+			return '<p>' . esc_html__( 'This name cannot be used as a web address.', 'astravita-sites-network' ) . '</p>';
 		}
 		$msg = get_site_transient( 'avsn_msg_' . $user_id );
 		delete_site_transient( 'avsn_msg_' . $user_id );
 		$msg     = is_array( $msg ) ? $msg : array();
 		$failed  = $msg && ! $msg['ok'];
 		$host    = AVSN_Names::host( $row->name );
-		$waiting = 'adding' === $row->dns_status;
+		$waiting = in_array( $row->dns_status, array( 'adding', 'asked' ), true );
 		$chosen  = $failed && in_array( $msg['mode'], array( 'profile', 'wordpress', 'github' ), true ) ? $msg['mode'] : ( $waiting ? 'github' : $row->mode );
 		$link    = $failed && 'github' === $msg['mode'] ? $msg['link'] : AVSN_GitHub::link( $row->gh_user, $row->gh_repo );
 		$labels  = array(
-			'profile'   => __( 'Profile', 'astravita-sites-network' ),
+			'profile'   => $page_id ? __( 'AstraVita page', 'astravita-sites-network' ) : __( 'Profile', 'astravita-sites-network' ),
 			'wordpress' => __( 'WordPress site', 'astravita-sites-network' ),
 			'github'    => __( 'GitHub site', 'astravita-sites-network' ),
 		);
-		$github  = AVSN_Settings::github_open( $user_id ) || 'github' === $row->mode;
+		$github  = ! AVSN_Settings::github_off() || 'github' === $row->mode;
+		// Why WordPress can't be chosen; '' = it can.
+		$no_wp = '';
+		if ( $page_id || ( ! $row->site_id && false === AVSN_DNS::wildcard() ) ) {
+			$no_wp = __( 'Coming soon.', 'astravita-sites-network' );
+		} elseif ( ! AVSN_Switcher::may_choose( $user_id ) ) {
+			$no_wp = __( 'Opens for you once you are verified with Smart-ID (16+).', 'astravita-sites-network' );
+		}
+		// Without the * DNS record a name with nothing connected can't be opened: show the page itself.
+		$url   = ( is_ssl() ? 'https://' : 'http://' ) . $host . '/';
+		$shown = $host;
+		if ( 'profile' === $row->mode && false === AVSN_DNS::wildcard() ) {
+			$url   = $page_id ? (string) get_permalink( $page_id ) : AVSN_Router::profile_url( wp_get_current_user() );
+			$shown = (string) preg_replace( '~^https?://~', '', untrailingslashit( $url ) );
+			if ( $page_id && 'publish' !== get_post_status( $page_id ) ) {
+				$shown = '@' . $row->name;
+			}
+		}
 		$bad     = $failed && ( 'avsn_input' === $msg['code'] || str_starts_with( $msg['code'], 'avsn_github_' ) );
 		$repo    = AVSN_GitHub::from_link( $link );
 		$pages   = $repo ? AVSN_GitHub::link( ...$repo ) . '/settings/pages' : '';
@@ -207,7 +238,7 @@ final class AVSN_My_Site {
 				<p id="avsn-msg" tabindex="-1" class="avsn-msg <?php echo $msg['ok'] ? 'is-ok' : 'is-error'; ?>" role="<?php echo $msg['ok'] ? 'status' : 'alert'; ?>"><?php echo esc_html( $msg['text'] ); ?></p>
 			<?php endif; ?>
 			<p class="avsn-now">
-				<a href="<?php echo esc_url( ( is_ssl() ? 'https://' : 'http://' ) . $host . '/' ); ?>"><?php echo esc_html( $host ); ?></a>
+				<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $shown ); ?></a>
 				<span>
 				<?php
 				/* translators: %s: Profile, WordPress site or GitHub site */
@@ -215,7 +246,12 @@ final class AVSN_My_Site {
 				?>
 				</span>
 			</p>
-			<?php if ( $waiting && ! $msg ) : ?>
+			<?php if ( $page_id && 'pending' === get_post_status( $page_id ) ) : ?>
+				<p class="avsn-msg"><?php esc_html_e( 'An editor will look at this page before others can see it. You can choose its website already.', 'astravita-sites-network' ); ?></p>
+			<?php endif; ?>
+			<?php if ( 'asked' === $row->dns_status && ! $msg ) : ?>
+				<p class="avsn-msg"><?php esc_html_e( 'Your GitHub page waits for our approval. We will email you.', 'astravita-sites-network' ); ?></p>
+			<?php elseif ( $waiting && ! $msg ) : ?>
 				<p class="avsn-msg"><?php esc_html_e( 'We found your GitHub page. Your address will be connected soon; until then it shows the same page as before.', 'astravita-sites-network' ); ?></p>
 			<?php elseif ( 'removing' === $row->dns_status && ! $failed ) : ?>
 				<p class="avsn-msg"><?php esc_html_e( 'We are disconnecting GitHub. Your address may show the GitHub page a little longer.', 'astravita-sites-network' ); ?></p>
@@ -227,17 +263,21 @@ final class AVSN_My_Site {
 
 			<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="avsn_choose">
+				<input type="hidden" name="page_id" value="<?php echo (int) $page_id; ?>">
 				<?php wp_nonce_field( 'avsn_choose' ); ?>
 				<fieldset>
 					<legend><?php esc_html_e( 'What should your address show?', 'astravita-sites-network' ); ?></legend>
 
 					<div class="avsn-choice">
 						<label><input type="radio" name="mode" value="profile" <?php checked( $chosen, 'profile' ); ?>> <strong><?php echo esc_html( $labels['profile'] ); ?></strong></label>
-						<p><?php esc_html_e( 'Visitors go to your AstraVita profile.', 'astravita-sites-network' ); ?></p>
+						<p><?php $page_id ? esc_html_e( 'The page on AstraVita. Nothing to set up.', 'astravita-sites-network' ) : esc_html_e( 'Visitors go to your AstraVita profile.', 'astravita-sites-network' ); ?></p>
 					</div>
 
 					<div class="avsn-choice">
-						<label><input type="radio" name="mode" value="wordpress" <?php checked( $chosen, 'wordpress' ); ?>> <strong><?php echo esc_html( $labels['wordpress'] ); ?></strong></label>
+						<label><input type="radio" name="mode" value="wordpress" <?php checked( $chosen, 'wordpress' ); ?> <?php disabled( '' !== $no_wp ); ?>> <strong><?php echo esc_html( $labels['wordpress'] ); ?></strong></label>
+						<?php if ( $no_wp ) : ?>
+							<p><?php echo esc_html( $no_wp ); ?></p>
+						<?php else : ?>
 						<p><?php $row->site_id ? esc_html_e( 'Your WordPress site. If you switch away it is hidden, not deleted.', 'astravita-sites-network' ) : esc_html_e( 'We make a WordPress site for you. Choose how it looks; you can change it later.', 'astravita-sites-network' ); ?></p>
 						<?php if ( ! $row->site_id ) : ?>
 							<div class="avsn-more">
@@ -251,12 +291,13 @@ final class AVSN_My_Site {
 						<?php elseif ( 'wordpress' === $row->mode ) : ?>
 							<p><a href="<?php echo esc_url( get_admin_url( $row->site_id ) ); ?>"><?php esc_html_e( 'Open the dashboard', 'astravita-sites-network' ); ?></a></p>
 						<?php endif; ?>
+						<?php endif; ?>
 					</div>
 
 					<?php if ( $github ) : ?>
 					<div class="avsn-choice">
 						<label><input type="radio" name="mode" value="github" <?php checked( $chosen, 'github' ); ?>> <strong><?php echo esc_html( $labels['github'] ); ?></strong></label>
-						<p><?php esc_html_e( 'Your own GitHub Pages site, shown at this address.', 'astravita-sites-network' ); ?></p>
+						<p><?php echo esc_html( sprintf( /* translators: %s: address */ __( 'Your own GitHub Pages site, shown at %s.', 'astravita-sites-network' ), $host ) ); ?><?php echo AVSN_Switcher::needs_no_approval( $user_id, $page_id ) ? '' : ' ' . esc_html__( 'We look at each one and approve it by hand.', 'astravita-sites-network' ); ?></p>
 						<div class="avsn-more">
 							<ol>
 								<li>
@@ -279,6 +320,17 @@ final class AVSN_My_Site {
 				</fieldset>
 				<button type="submit" class="button button-primary"><?php esc_html_e( 'Save', 'astravita-sites-network' ); ?></button>
 			</form>
+			<details class="avsn-own">
+				<summary><?php esc_html_e( 'I have my own domain', 'astravita-sites-network' ); ?></summary>
+				<p><?php esc_html_e( 'Your own domain, such as anna.lv, can send visitors here. You set it up where you bought the domain:', 'astravita-sites-network' ); ?></p>
+				<ol>
+					<li><?php esc_html_e( 'Log in there and open your domain. Look for Redirect or Forwarding.', 'astravita-sites-network' ); ?></li>
+					<li><?php esc_html_e( 'Redirect the domain to this address:', 'astravita-sites-network' ); ?> <code><?php echo esc_html( $url ); ?></code> <button type="button" class="button button-small" data-avsn-copy="<?php echo esc_attr( $url ); ?>" data-avsn-done="<?php esc_attr_e( 'Copied', 'astravita-sites-network' ); ?>" hidden><?php esc_html_e( 'Copy', 'astravita-sites-network' ); ?></button></li>
+					<li><?php esc_html_e( 'If it asks for a type, choose 302 (temporary), so you can change it later.', 'astravita-sites-network' ); ?></li>
+					<li><?php esc_html_e( 'Do the same for the address with www. It can take a few hours to work.', 'astravita-sites-network' ); ?></li>
+				</ol>
+				<p><?php esc_html_e( 'Use a redirect, not a CNAME record: with a CNAME visitors would see an error. In GitHub keep the AstraVita address as the custom domain, because GitHub allows only one.', 'astravita-sites-network' ); ?></p>
+			</details>
 		</div>
 		<?php
 		return (string) ob_get_clean();

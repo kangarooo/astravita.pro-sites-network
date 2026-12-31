@@ -111,6 +111,17 @@ final class AVSN_GitHub {
 		return $down ? 'unknown' : 'no_menu';
 	}
 
+	/** Whether GitHub already serves this address; also true behind Cloudflare's proxy, where DNS shows no CNAME. */
+	public static function live( string $host ): bool {
+		foreach ( array( 'https', 'http' ) as $scheme ) {
+			$response = wp_safe_remote_get( "$scheme://$host/", array( 'timeout' => 10, 'redirection' => 0, 'limit_response_size' => 1024 ) );
+			if ( ! is_wp_error( $response ) ) {
+				return '' !== (string) wp_remote_retrieve_header( $response, 'x-github-request-id' );
+			}
+		}
+		return false;
+	}
+
 	/** @return string|false|null The text; false = there is no such file; null = it could not be read now. */
 	private static function read( string $url ): string|false|null {
 		$response = wp_safe_remote_get( $url, array( 'timeout' => 10, 'redirection' => 2, 'limit_response_size' => MB_IN_BYTES ) );

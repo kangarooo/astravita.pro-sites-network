@@ -56,6 +56,10 @@ final class AVSN_Settings {
 		$testers        = preg_split( '/[\s,]+/', strtolower( (string) ( $in['testers'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
 		$new['testers'] = implode( ', ', array_map( 'sanitize_user', $testers ) );
 		update_site_option( self::OPTION, $new );
+		if ( 'cloudflare' === $new['provider'] && '' === $new['cf_zone_id'] && '' !== (string) self::get( 'cf_token' ) ) {
+			$new['cf_zone_id'] = preg_replace( '/[^a-f0-9]/', '', AVSN_DNS::find_zone() );
+			update_site_option( self::OPTION, $new );
+		}
 	}
 
 	/** Browsers send login cookies to every subdomain, so also to members' GitHub pages. */
@@ -69,12 +73,18 @@ final class AVSN_Settings {
 		return $user && in_array( $user->user_login, preg_split( '/[\s,]+/', (string) self::get( 'testers' ), -1, PREG_SPLIT_NO_EMPTY ), true );
 	}
 
-	public static function github_open( int $user_id ): bool {
+	private static function github_mode(): string {
 		$who = self::get( 'allow_github' );
-		if ( 1 === $who ) { // Saved by 0.1.
-			$who = 'all';
-		}
-		return 'all' === $who || ( 'admins' === $who && ( is_super_admin( $user_id ) || self::is_tester( $user_id ) ) );
+		return 1 === $who ? 'all' : ( 0 === $who ? 'off' : (string) $who ); // Numbers were saved by 0.1.
+	}
+
+	public static function github_off(): bool {
+		return 'off' === self::github_mode();
+	}
+
+	/** Connects at once, without the admin's approval. */
+	public static function github_open( int $user_id ): bool {
+		return ! self::github_off() && ( 'all' === self::github_mode() || is_super_admin( $user_id ) || self::is_tester( $user_id ) );
 	}
 
 	/** @return list<string> */

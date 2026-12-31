@@ -14,7 +14,7 @@ final class AVSN_DNS {
 
 	public static function add( string $name, string $target ): bool|WP_Error {
 		if ( self::is_manual() ) {
-			return true === self::points_to( $name, $target );
+			return true === self::points_to( $name, $target ) || AVSN_GitHub::live( AVSN_Names::host( $name ) );
 		}
 		$records = self::records( $name );
 		if ( is_wp_error( $records ) ) {
@@ -62,7 +62,7 @@ final class AVSN_DNS {
 
 	public static function remove( string $name, string $target ): bool|WP_Error {
 		if ( self::is_manual() ) {
-			return false === self::points_to( $name, $target ); // Unknown is not removed.
+			return false === self::points_to( $name, $target ) && ! AVSN_GitHub::live( AVSN_Names::host( $name ) ); // Unknown is not removed.
 		}
 		$records = self::records( $name );
 		if ( is_wp_error( $records ) ) {
@@ -84,6 +84,27 @@ final class AVSN_DNS {
 
 	public static function is_manual(): bool {
 		return 'manual' === AVSN_Settings::get( 'provider' );
+	}
+
+	/** Looks up the zone ID, so the admin only needs a token. '' = not found, or the token may not read zones. */
+	public static function find_zone(): string {
+		$result = self::request( 'GET', 'https://api.cloudflare.com/client/v4/zones?name=' . rawurlencode( AVSN_Settings::domain() ), (string) AVSN_Settings::get( 'cf_token' ), null );
+		foreach ( is_wp_error( $result ) ? array() : (array) ( $result['result'] ?? array() ) as $zone ) {
+			if ( AVSN_Settings::domain() === ( $zone['name'] ?? '' ) ) {
+				return (string) $zone['id'];
+			}
+		}
+		return '';
+	}
+
+	/** Adds one record nobody uses and deletes it again: the only way to know that the key may really do both. */
+	public static function test(): true|WP_Error {
+		$name   = 'avsn-test-' . strtolower( wp_generate_password( 8, false ) );
+		$result = self::add( $name, AVSN_Settings::domain() );
+		if ( true === $result ) {
+			$result = self::remove( $name, AVSN_Settings::domain() );
+		}
+		return false === $result ? self::error( 'DNS records are added by hand' ) : $result;
 	}
 
 	/** Public DNS answer, for manual mode. Null = the lookup failed. */

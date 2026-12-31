@@ -15,6 +15,8 @@ final class AVSN_Switcher {
 		add_action( 'unarchive_blog', array( __CLASS__, 'forget_hidden' ) );
 		add_action( 'wpmu_delete_user', array( __CLASS__, 'user_gone' ) );
 		add_action( 'make_spam_user', array( __CLASS__, 'user_gone' ) );
+		add_action( 'wp_trash_post', array( __CLASS__, 'page_gone' ) );
+		add_action( 'before_delete_post', array( __CLASS__, 'page_gone' ) );
 	}
 
 	public static function schedule(): void {
@@ -33,15 +35,39 @@ final class AVSN_Switcher {
 		return (bool) apply_filters( 'avsn_may_choose', $ok, $user_id );
 	}
 
-	/* ------------------------------------------------------------- choices */
+	/** May have a page at all: every member except children's accounts. */
+	public static function may_use( int $user_id ): bool {
+		$user = get_userdata( $user_id );
+		$ok   = $user && empty( $user->spam ) && ! ( class_exists( 'AVID_Kids' ) && AVID_Kids::is_kid( $user_id ) );
+		return (bool) apply_filters( 'avsn_may_use', $ok, $user_id );
+	}
 
-	public static function to_profile( int $user_id ): true|WP_Error {
-		return self::locked( $user_id, array( __CLASS__, 'do_profile' ) );
+	/**
+	 * May ask for something new. AstraVita ID lets only Smart-ID verified members post; until
+	 * Smart-ID is set up nobody can be, so the admin's approval of each page counts instead.
+	 */
+	public static function may_ask( int $user_id ): bool {
+		if ( ! self::may_use( $user_id ) ) {
+			return false;
+		}
+		$ready = class_exists( 'AVID_OIDC' ) && AVID_OIDC::is_configured();
+		if ( ! apply_filters( 'avsn_smart_id_ready', $ready ) || is_super_admin( $user_id ) || AVSN_Settings::is_tester( $user_id ) ) {
+			return true;
+		}
+		return ! ( class_exists( 'AVID_Content_Gate' ) && AVID_Settings::get( 'verified_only_content' ) && AVID_Content_Gate::limited( $user_id ) );
+	}
+
+	/* ------------------------------------------------------------- choices
+	 * $page_id: the choice is for an AstraVita Page the member owns; 0 = for themselves.
+	 */
+
+	public static function to_profile( int $user_id, int $page_id = 0 ): true|WP_Error {
+		return self::locked( $user_id, $page_id, array( __CLASS__, 'do_profile' ) );
 	}
 
 	/** Runs one change with the name locked, on the row as it is once we hold the lock. */
-	private static function locked( int $user_id, callable $change ): true|WP_Error {
-		$row = self::row_or_error( $user_id );
+	private static function locked( int $user_id, int $page_id, callable $change ): true|WP_Error {
+		$row = self::row_or_error( $user_id, $page_id );
 		if ( is_wp_error( $row ) ) {
 			return $row;
 		}
@@ -50,7 +76,7 @@ final class AVSN_Switcher {
 			return new WP_Error( 'avsn_busy', __( 'Your last change is still being saved. Wait a moment and try again.', 'astravita-sites-network' ) );
 		}
 		try {
-			$row = self::row_or_error( $user_id );
+			$row = self::row_or_error( $user_id, $page_id );
 			return is_wp_error( $row ) ? $row : $change( $row );
 		} finally {
 			AVSN_Names::unlock( $name );
@@ -65,7 +91,10 @@ final class AVSN_Switcher {
 	}
 
 	public static function to_wordpress( int $user_id, string $theme = '' ): true|WP_Error {
-		return self::locked( $user_id, static fn( object $row ) => self::do_wordpress( $row, $theme ) );
+		if ( ! self::may_choose( $user_id ) ) {
+			return new WP_Error( 'avsn_not_allowed', __( 'WordPress sites are only for Smart-ID verified members (16+).', 'astravita-sites-network' ) );
+		}
+		return self::locked( $user_id, 0, static fn( object $row ) => self::do_wordpress( $row, $theme ) );
 	}
 
 	private static function do_wordpress( object $row, string $theme ): true|WP_Error {
@@ -99,14 +128,24 @@ final class AVSN_Switcher {
 	}
 
 	/** Checks GitHub first, then adds the record; the old page stays until the record exists. */
-	public static function to_github( int $user_id, string $gh_user, string $gh_repo ): true|WP_Error {
-		if ( ! AVSN_Settings::github_open( $user_id ) ) {
-			return new WP_Error( 'avsn_off', __( 'GitHub sites are not open yet. You can use your profile or a WordPress site.', 'astravita-sites-network' ) );
+	public static function to_github( int $user_id, string $gh_user, string $gh_repo, int $page_id = 0 ): true|WP_Error {
+		if ( AVSN_Settings::github_off() ) {
+			return new WP_Error( 'avsn_off', __( 'GitHub sites are switched off at the moment.', 'astravita-sites-network' ) );
+		}
+		if ( self::may_use( $user_id ) && ! self::may_ask( $user_id ) ) {
+			return new WP_Error( 'avsn_verify', __( 'Confirm your age with Smart-ID first.', 'astravita-sites-network' ) );
 		}
 		if ( self::too_many_tries( $user_id ) ) {
 			return new WP_Error( 'avsn_rate', __( 'You have tried many times. Wait 10 minutes, then try again.', 'astravita-sites-network' ) );
 		}
-		return self::locked( $user_id, static fn( object $row ) => self::do_github( $row, $gh_user, $gh_repo ) );
+		return self::locked( $user_id, $page_id, static fn( object $row ) => self::do_github( $row, $gh_user, $gh_repo, self::needs_no_approval( $user_id, $page_id ) ) );
+	}
+
+	public static function needs_no_approval( int $user_id, int $page_id ): bool {
+		if ( ! AVSN_Settings::github_open( $user_id ) ) {
+			return false;
+		}
+		return $page_id ? 'publish' === get_post_status( $page_id ) : self::may_choose( $user_id ) || is_super_admin( $user_id );
 	}
 
 	/** Ten GitHub tries in 10 minutes, so nobody can use us to flood GitHub or the DNS service. */
@@ -121,7 +160,7 @@ final class AVSN_Switcher {
 		return false;
 	}
 
-	private static function do_github( object $row, string $gh_user, string $gh_repo ): true|WP_Error {
+	private static function do_github( object $row, string $gh_user, string $gh_repo, bool $at_once ): true|WP_Error {
 		$gh_user = AVSN_GitHub::clean_user( $gh_user );
 		$gh_repo = $gh_user ? AVSN_GitHub::clean_repo( $gh_repo, $gh_user ) : null;
 		if ( ! $gh_user || null === $gh_repo ) {
@@ -144,6 +183,24 @@ final class AVSN_Switcher {
 			return new WP_Error( 'avsn_wait', __( 'Your previous GitHub address is still being removed. Please try again later.', 'astravita-sites-network' ) );
 		}
 		$before = AVSN_Names::get( $row->name );
+		if ( ! $at_once && 'active' !== $before->dns_status && 'adding' !== $before->dns_status && "$gh_user/$gh_repo" !== $before->approved ) {
+			AVSN_Names::save(
+				$row->name,
+				array(
+					'mode'       => 'github' === $before->mode ? 'profile' : $before->mode,
+					'gh_user'    => $gh_user,
+					'gh_repo'    => $gh_repo,
+					'dns_target' => $target,
+					'dns_status' => 'asked',
+					'note'       => '',
+					'checked_at' => gmdate( 'Y-m-d H:i:s' ),
+				)
+			);
+			if ( 'asked' !== $before->dns_status ) {
+				self::mail_admin( sprintf( /* translators: %s: address */ __( '%s waits for your approval', 'astravita-sites-network' ), $host ), AVSN_GitHub::link( $gh_user, $gh_repo ) . "\n\n" . network_admin_url( 'sites.php?page=avsn-names' ) );
+			}
+			return true;
+		}
 		AVSN_Names::save(
 			$row->name,
 			array(
@@ -194,6 +251,13 @@ final class AVSN_Switcher {
 		if ( ! $row || 'none' === $row->dns_status ) {
 			return true;
 		}
+		if ( 'asked' === $row->dns_status ) { // There is no record yet.
+			AVSN_Names::save( $name, array( 'dns_status' => 'none', 'dns_target' => '' ) );
+			if ( ! $row->user_id ) {
+				AVSN_Names::delete( $name );
+			}
+			return true;
+		}
 		$result = AVSN_DNS::remove( $name, $row->dns_target );
 		$done   = true === $result;
 		$data   = array(
@@ -229,12 +293,48 @@ final class AVSN_Switcher {
 		wp_mail( (string) get_site_option( 'admin_email' ), '[AstraVita Sites] ' . $subject, $text );
 	}
 
+	/** The admin has looked at the GitHub page. A page that still waits for an editor is opened too. */
+	public static function approve( string $name ): true|WP_Error {
+		$row = AVSN_Names::get( $name );
+		if ( ! $row || 'asked' !== $row->dns_status || ! AVSN_Names::lock( $name, 15 ) ) {
+			return new WP_Error( 'avsn_input', __( 'This request is not waiting any more.', 'astravita-sites-network' ) );
+		}
+		if ( $row->page_id && 'pending' === get_post_status( $row->page_id ) ) {
+			wp_update_post( array( 'ID' => $row->page_id, 'post_status' => 'publish' ) );
+		}
+		AVSN_Names::save( $name, array( 'approved' => "$row->gh_user/$row->gh_repo", 'dns_status' => 'adding', 'told' => 0, 'fails' => 0, 'menu_fails' => 0 ) );
+		self::retry_adding( AVSN_Names::get( $name ) );
+		AVSN_Names::unlock( $name );
+		self::mail_member( $row, __( 'Your GitHub page was approved. Your address will show it soon.', 'astravita-sites-network' ) );
+		return true;
+	}
+
+	public static function decline( string $name ): true|WP_Error {
+		$row = AVSN_Names::get( $name );
+		if ( ! $row || 'asked' !== $row->dns_status || ! AVSN_Names::lock( $name, 15 ) ) {
+			return new WP_Error( 'avsn_input', __( 'This request is not waiting any more.', 'astravita-sites-network' ) );
+		}
+		$note = __( 'Your GitHub page was not approved for this address. Write to us if you have questions.', 'astravita-sites-network' );
+		AVSN_Names::save( $name, array( 'dns_status' => 'none', 'dns_target' => '', 'note' => $note ) );
+		AVSN_Names::unlock( $name );
+		self::mail_member( $row, $note );
+		return true;
+	}
+
+	private static function mail_member( object $row, string $text ): void {
+		$user = get_userdata( $row->user_id );
+		if ( $user ) {
+			wp_mail( $user->user_email, AVSN_Names::host( $row->name ), $text . "\n\n" . ( $row->page_id ? AVSN_Guide::url( (string) $row->page_id ) : AVSN_My_Site::url( $row->user_id ) ) );
+		}
+	}
+
 	/** Network admin takes a name off GitHub. */
 	public static function disconnect( string $name ): bool {
 		$row = AVSN_Names::get( $name );
-		if ( ! $row || in_array( $row->dns_status, array( 'none', 'external' ), true ) || ! AVSN_Names::lock( $name, 15 ) ) {
+		if ( ! $row || in_array( $row->dns_status, array( 'none', 'external', 'asked' ), true ) || ! AVSN_Names::lock( $name, 15 ) ) {
 			return false;
 		}
+		AVSN_Names::save( $name, array( 'approved' => '' ) );
 		self::take_off( $row, __( 'An administrator disconnected your GitHub page. Your address shows your profile now.', 'astravita-sites-network' ) );
 		AVSN_Names::unlock( $name );
 		return true;
@@ -270,10 +370,7 @@ final class AVSN_Switcher {
 	private static function take_off( object $row, string $note ): void {
 		AVSN_Names::save( $row->name, array( 'mode' => 'github' === $row->mode ? 'profile' : $row->mode, 'note' => $note ) );
 		self::release_dns( $row->name );
-		$user = get_userdata( $row->user_id );
-		if ( $user ) {
-			wp_mail( $user->user_email, AVSN_Names::host( $row->name ), $note . "\n\n" . AVSN_My_Site::url( $row->user_id ) );
-		}
+		self::mail_member( $row, $note );
 	}
 
 	private static function github_error( string $status, string $host ): ?WP_Error {
@@ -288,13 +385,16 @@ final class AVSN_Switcher {
 	}
 
 	/** The member's row, or why they can't change it. */
-	private static function row_or_error( int $user_id ): object {
-		if ( ! self::may_choose( $user_id ) ) {
-			return new WP_Error( 'avsn_not_allowed', __( 'Only Smart-ID verified members (16+) can choose a site.', 'astravita-sites-network' ) );
+	private static function row_or_error( int $user_id, int $page_id = 0 ): object {
+		if ( ! self::may_use( $user_id ) ) {
+			return new WP_Error( 'avsn_not_allowed', __( 'This account cannot make pages.', 'astravita-sites-network' ) );
 		}
-		$row = AVSN_Names::for_user( $user_id );
+		if ( $page_id && ! in_array( $page_id, AVSN_Guide::own_pages( $user_id ), true ) ) {
+			return new WP_Error( 'avsn_not_allowed', __( 'Only an owner of this page can choose its website.', 'astravita-sites-network' ) );
+		}
+		$row = $page_id ? AVSN_Names::for_page( $page_id, $user_id ) : AVSN_Names::for_user( $user_id );
 		if ( ! $row ) {
-			return new WP_Error( 'avsn_name', __( 'Your username cannot be used as a web address.', 'astravita-sites-network' ) );
+			return new WP_Error( 'avsn_name', __( 'This name cannot be used as a web address.', 'astravita-sites-network' ) );
 		}
 		$existing = get_site_by_path( AVSN_Names::host( $row->name ), '/' );
 		if ( $existing && AVSN_Names::host( $row->name ) === $existing->domain && (int) $existing->blog_id !== $row->site_id ) {
@@ -376,6 +476,30 @@ final class AVSN_Switcher {
 			AVSN_Names::delete( $row->name );
 		} else {
 			// Without the lock the hourly check finishes this: the row has no valid member any more.
+			AVSN_Names::save( $row->name, array( 'mode' => 'profile', 'user_id' => $deleted ? 0 : $row->user_id ) );
+			if ( $locked ) {
+				self::release_dns( $row->name );
+			}
+		}
+		if ( $locked ) {
+			AVSN_Names::unlock( $row->name );
+		}
+	}
+
+	/** An AstraVita Page was put in the trash or deleted: its website leaves our domain. */
+	public static function page_gone( $post_id ): void {
+		if ( ! is_main_site() || ! AVSN_Guide::has_pages() || AVPG_Page::TYPE !== get_post_type( $post_id ) ) {
+			return;
+		}
+		$row = AVSN_Names::by_page( (int) $post_id );
+		if ( ! $row ) {
+			return;
+		}
+		$locked  = AVSN_Names::lock( $row->name, 15 );
+		$deleted = 'before_delete_post' === current_action();
+		if ( $deleted && 'none' === $row->dns_status ) {
+			AVSN_Names::delete( $row->name );
+		} else {
 			AVSN_Names::save( $row->name, array( 'mode' => 'profile', 'user_id' => $deleted ? 0 : $row->user_id ) );
 			if ( $locked ) {
 				self::release_dns( $row->name );
@@ -503,8 +627,14 @@ final class AVSN_Switcher {
 
 	/** Deleted, spam or no longer verified. While AstraVita ID is switched off nobody loses anything. */
 	private static function lost_permission( object $row ): bool {
+		if ( $row->page_id ) { // While the Pages plugin is switched off nobody loses anything.
+			return AVSN_Guide::has_pages() && 'publish' !== get_post_status( $row->page_id );
+		}
 		if ( ! get_userdata( $row->user_id ) ) {
 			return true;
+		}
+		if ( $row->approved === "$row->gh_user/$row->gh_repo" ) {
+			return ! self::may_use( $row->user_id );
 		}
 		return function_exists( 'avid_is_verified_adult' ) && ! self::may_choose( $row->user_id );
 	}
