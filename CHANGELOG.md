@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 (2026-12-31)
+
+- Buttons, cards and lists take their colours from the theme, so they can be read in the dark and the light look.
+- Answers to `?avsn_profile=` are never cached.
+- README: how `name.astravita.pro` is forwarded by a rule at Cloudflare.
+
 ## 0.7.0 (2026-12-31)
 
 - An address exists only after somebody registers it. Opening a page no longer makes one; rows made that way are removed by the update.

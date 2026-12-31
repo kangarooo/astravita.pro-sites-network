@@ -20,7 +20,8 @@ Switching away from WordPress hides the site and never deletes it.
 - [AstraVita ID](https://github.com/kangarooo/astravita-id): it creates the WordPress sites, only for Smart-ID verified 16+ members. Until Smart-ID is set up there, the network admin's approval counts for new pages and GitHub sites
 - [AstraVita Pages](https://github.com/kangarooo/astravita.pro-pages), optional: pages for groups, projects, businesses and places
 - [AstraVita menu](https://github.com/kangarooo/astravita-meta-menu) 0.3 or newer: GitHub pages must show it, so without it nobody can connect
-- A `*` DNS record and a wildcard certificate that point to the WordPress server. **Never point `*` to GitHub.**
+- For profiles and AstraVita Pages at `name.astravita.pro`: a proxied `*` record and a Cloudflare redirect rule (302) that sends `*.astravita.pro` to `https://astravita.pro/?avsn_profile=name`. Leave out every proxied subdomain with its own content. Records the plugin makes are "DNS only", so the rule does not touch them.
+- For members' WordPress sites: instead of that rule, a `*` DNS record and a wildcard certificate that point to the WordPress server. **Never point `*` to GitHub.**
 
 ## Setup
 

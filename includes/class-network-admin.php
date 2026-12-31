@@ -159,7 +159,7 @@ final class AVSN_Network_Admin {
 			<?php endif; ?>
 
 			<?php if ( false === AVSN_DNS::wildcard() ) : ?>
-				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: %s: domain */ __( 'There is no DNS record for *.%s, or it does not lead to this WordPress, so members\' WordPress sites cannot be opened and nobody can create one. GitHub sites work without it.', 'astravita-sites-network' ), AVSN_Settings::domain() ) ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: %s: domain */ __( 'Members cannot create WordPress sites yet: *.%s does not lead to this WordPress. Profiles, pages and GitHub sites work without that.', 'astravita-sites-network' ), AVSN_Settings::domain() ) ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( ! AVSN_GitHub::menu_url() ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'GitHub sites cannot be connected: the AstraVita menu plugin 0.3 or newer is not active.', 'astravita-sites-network' ); ?></p></div>
@@ -205,6 +205,7 @@ final class AVSN_Network_Admin {
 					<tr><td><strong><?php 'adding' === $row->dns_status ? esc_html_e( 'Add', 'astravita-sites-network' ) : esc_html_e( 'Delete', 'astravita-sites-network' ); ?></strong></td><td>CNAME</td><td><code><?php echo esc_html( $row->name ); ?></code></td><td><code><?php echo esc_html( $row->dns_target ); ?></code></td></tr>
 				<?php endforeach; ?>
 				</tbody></table>
+				<p><?php esc_html_e( 'In Cloudflare choose DNS only for these records, not Proxied. Otherwise the rule for member addresses takes them over.', 'astravita-sites-network' ); ?></p>
 			<?php endif; ?>
 
 			<form method="post" action="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-post.php' ) ); ?>" style="margin:1em 0">

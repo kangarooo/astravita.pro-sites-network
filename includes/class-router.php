@@ -41,6 +41,8 @@ final class AVSN_Router {
 	public static function profile(): void {
 		if ( is_main_site() && isset( $_GET['avsn_profile'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			self::send_to_profile( sanitize_text_field( wp_unslash( $_GET['avsn_profile'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			nocache_headers(); // The address can be approved a minute later.
+			do_action( 'litespeed_control_set_nocache', 'member address' );
 			wp_safe_redirect( home_url( '/' ) );
 			exit;
 		}
@@ -48,6 +50,7 @@ final class AVSN_Router {
 
 	private static function send_to_profile( string $login ): void {
 		$row = AVSN_Names::from_login( $login ) ? AVSN_Names::get( $login ) : null;
+		do_action( 'litespeed_control_set_nocache', 'member address' );
 		if ( ! $row || 'open' !== $row->registered ) { // Nobody has registered this address, or it still waits.
 			return;
 		}

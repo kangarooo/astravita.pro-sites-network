@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/kangarooo/astravita.pro-sites-network
  * Network:           true
  * Description:       My Site: every member chooses what their subdomain shows - their profile, a WordPress site or their own GitHub Pages site.
- * Version:           0.7.0
+ * Version:           0.7.1
  * Requires at least: 6.4
  * Requires PHP:      8.2
  * Author:            AstraVita
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const AVSN_VERSION = '0.7.0';
+const AVSN_VERSION = '0.7.1';
 const AVSN_FILE    = __FILE__;
 define( 'AVSN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AVSN_URL', plugin_dir_url( __FILE__ ) );
