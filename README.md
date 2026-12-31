@@ -4,11 +4,13 @@ WordPress Multisite plugin for astravita.pro. Every member chooses what `usernam
 
 | Choice | Visitors see |
 |---|---|
-| **Profile** (default) | Their AstraVita profile. No WordPress site exists until they ask for one. |
+| **Profile** | Their AstraVita profile. No WordPress site exists until they ask for one. |
 | **WordPress site** | Their own site on the network, with one of the allowed themes. |
 | **GitHub site** | Their GitHub Pages site at the same address (CNAME, not a redirect). |
 
 Groups, projects, businesses and places have an AstraVita Page (plugin AstraVita Pages); its owner makes the same choice for the page's name, between the page and a GitHub site.
+
+Nothing is made automatically: a member first has an account or a page, then registers its website. The network admin looks at the content and approves it, and it appears in the public list at `/websites/` (`[astravita_websites]`).
 
 Switching away from WordPress hides the site and never deletes it.
 
@@ -23,7 +25,7 @@ Switching away from WordPress hides the site and never deletes it.
 ## Setup
 
 1. Network-activate the plugin.
-2. **Network Admin → Sites → Member names**: choose how DNS records are made.
+2. **Network Admin → Sites → Member websites (under the AstraVita button when AstraVita Hub is on)**: choose how DNS records are made.
    - *By hand* (default): the page lists each record to add or delete. Press **Check now** afterwards.
    - *Cloudflare*: an API token for this zone only, with Zone → DNS → Edit and Zone → Zone → Read. The zone ID is found with it. Saving adds and deletes a test record.
    - *Hostinger*: an API token from hPanel.

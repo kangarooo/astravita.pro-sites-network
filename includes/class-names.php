@@ -6,11 +6,12 @@ defined( 'ABSPATH' ) || exit;
  *
  * dns_status: none | asked (waits for the admin's approval) | adding (record wanted) | active | removing (record must go)
  * | external (an address that existed before; listed and reserved, never changed or checked).
+ * registered: waiting (for the admin's approval) | open. No row = nobody has registered this address.
  * Rows outlive a deleted account while their DNS record still has to be removed.
  */
 final class AVSN_Names {
 
-	private const DB_VERSION = '4';
+	private const DB_VERSION = '5';
 
 	public static function init(): void {
 		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_install' ) );
@@ -39,6 +40,7 @@ final class AVSN_Names {
 			site_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			page_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			approved varchar(140) NOT NULL DEFAULT '',
+			registered varchar(10) NOT NULL DEFAULT '',
 			gh_user varchar(39) NOT NULL DEFAULT '',
 			gh_repo varchar(100) NOT NULL DEFAULT '',
 			dns_target varchar(255) NOT NULL DEFAULT '',
@@ -55,6 +57,14 @@ final class AVSN_Names {
 			KEY dns_status (dns_status)
 			) {$wpdb->get_charset_collate()};"
 		);
+		if ( 0 < (int) get_site_option( 'avsn_db' ) && (int) get_site_option( 'avsn_db' ) < 5 ) {
+			// Before 0.7.0 a row was made when somebody only looked. Those nobody chose anything for are not registrations.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query( "UPDATE $table SET registered = 'waiting' WHERE registered = '' AND dns_status = 'asked'" );
+			$wpdb->query( "UPDATE $table SET registered = 'open' WHERE registered = '' AND (mode <> 'profile' OR dns_status <> 'none' OR site_id > 0)" );
+			$wpdb->query( "DELETE FROM $table WHERE registered = ''" );
+			// phpcs:enable
+		}
 		update_site_option( 'avsn_db', self::DB_VERSION );
 	}
 
@@ -89,7 +99,7 @@ final class AVSN_Names {
 		return $row ? self::cast( $row ) : null;
 	}
 
-	/** The member's row; created on first use from what already exists. Null = name not usable. */
+	/** The member's row, or an unsaved one when they have not registered their address. Null = name not usable. */
 	public static function for_user( int $user_id ): ?object {
 		$user = get_userdata( $user_id );
 		$name = $user ? self::from_login( $user->user_login ) : '';
@@ -109,23 +119,43 @@ final class AVSN_Names {
 		$site_id = class_exists( 'AVID_Multisite' ) ? AVID_Multisite::own_site_id( $user_id ) : 0;
 		$site    = $site_id ? get_site( $site_id ) : null;
 		$own     = $site && self::host( $name ) === $site->domain;
-		self::save(
-			$name,
-			array(
-				'user_id' => $user_id,
-				'mode'    => $own ? 'wordpress' : 'profile',
-				'site_id' => $own ? $site_id : 0,
-				'note'    => '',
-			)
-		);
-		return self::get( $name );
+		return self::blank( $name, array( 'user_id' => $user_id, 'mode' => $own ? 'wordpress' : 'profile', 'site_id' => $own ? $site_id : 0 ) );
+	}
+
+	/** What an address nobody has registered looks like. */
+	private static function blank( string $name, array $data ): object {
+		$row        = self::cast( (object) ( $data + array( 'name' => $name, 'user_id' => 0, 'mode' => 'profile', 'site_id' => 0, 'page_id' => 0, 'approved' => '', 'registered' => '', 'gh_user' => '', 'gh_repo' => '', 'dns_target' => '', 'dns_status' => 'none', 'told' => 0, 'fails' => 0, 'note' => '', 'dns_error' => '', 'checked_at' => null, 'menu_fails' => 0, 'menu_checked' => null ) ) );
+		$row->saved = false;
+		return $row;
+	}
+
+	/** Saves such a row. */
+	public static function keep( object $row ): object {
+		if ( ! $row->saved ) {
+			self::save( $row->name, array( 'user_id' => $row->user_id, 'page_id' => $row->page_id, 'mode' => $row->mode, 'site_id' => $row->site_id ) );
+		}
+		return self::get( $row->name );
+	}
+
+	/** Waiting for the network admin: a new registration, or a new GitHub page. @return list<object> */
+	public static function to_approve(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( 'SELECT * FROM ' . self::table() . " WHERE registered = 'waiting' OR dns_status = 'asked' ORDER BY name LIMIT 200" ) );
+	}
+
+	/** Approved addresses, for the public list. @return list<object> */
+	public static function open(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( 'SELECT * FROM ' . self::table() . " WHERE registered = 'open' AND user_id > 0 ORDER BY name LIMIT 1000" ) );
 	}
 
 	/** Addresses to show on a member's Sites tab. @return list<object> */
 	public static function sites_of( int $user_id ): array {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE user_id = %d AND (mode <> 'profile' OR dns_status = 'external') ORDER BY name", $user_id ) ) );
+		return array_map( array( __CLASS__, 'cast' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE user_id = %d AND registered <> '' ORDER BY name", $user_id ) ) );
 	}
 
 	/** The row of an AstraVita Page; $user_id is the owner who opens it. Null = its name can't be an address. */
@@ -156,8 +186,7 @@ final class AVSN_Names {
 		if ( get_user_by( 'login', $name ) ) { // A username's address is chosen on that member's own profile.
 			return null;
 		}
-		self::save( $name, array( 'user_id' => $user_id, 'page_id' => $page_id ) );
-		return self::get( $name );
+		return self::blank( $name, array( 'user_id' => $user_id, 'page_id' => $page_id ) );
 	}
 
 	/** @return list<string> */
@@ -196,7 +225,7 @@ final class AVSN_Names {
 		global $wpdb;
 		$sql = array(
 			'active'  => "dns_status = 'active'",
-			'waiting' => "dns_status IN ('adding','removing','asked')",
+			'waiting' => "dns_status IN ('adding','removing','asked') OR registered = 'waiting'",
 		);
 		// phpcs:ignore WordPress.DB.PreparedSQL
 		return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::table() . ' WHERE ' . $sql[ $where ] );
@@ -246,6 +275,7 @@ final class AVSN_Names {
 		$row->site_id = (int) $row->site_id;
 		$row->page_id = (int) $row->page_id;
 		$row->fails   = (int) $row->fails;
+		$row->saved   = true;
 		$row->told    = (int) $row->told;
 		$row->menu_fails = (int) $row->menu_fails;
 		return $row;

@@ -47,6 +47,10 @@ final class AVSN_Router {
 	}
 
 	private static function send_to_profile( string $login ): void {
+		$row = AVSN_Names::from_login( $login ) ? AVSN_Names::get( $login ) : null;
+		if ( ! $row || 'open' !== $row->registered ) { // Nobody has registered this address, or it still waits.
+			return;
+		}
 		$page = AVSN_Names::from_login( $login ) && AVSN_Guide::has_pages() ? AVPG_People::page_of( $login ) : 0;
 		if ( $page && 'publish' === get_post_status( $page ) && ! get_user_by( 'login', $login ) ) {
 			nocache_headers();

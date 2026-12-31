@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (2026-12-31)
+
+- An address exists only after somebody registers it. Opening a page no longer makes one; rows made that way are removed by the update.
+- New registrations wait for the network admin, who opens the content with one button and approves, declines or later removes them. Smart-ID verified members need no approval.
+- `/websites/` (`[astravita_websites]`): public list of approved websites, without children, administrators' profiles or emails.
+- The admin page is called Member websites and shows who has each address.
+- Titles need at least 3 letters.
+
 ## 0.6.0 (2026-12-31)
 
 - The guide starts with the kind of page: website for me, group, project, party, NGO, business, house or place.

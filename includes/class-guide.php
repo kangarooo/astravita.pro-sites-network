@@ -22,34 +22,42 @@ final class AVSN_Guide {
 		add_filter( 'avpg_reserved_names', array( __CLASS__, 'taken_names' ) );
 	}
 
-	/** Made once, on the main site. Somebody may rename or move it, so its number is kept. */
 	public static function make_guide_page(): void {
-		if ( ! is_main_site() || wp_installing() || get_option( 'avsn_guide_page' ) || ! add_option( 'avsn_guide_page', 'making' ) ) {
+		self::make_page( 'avsn_guide_page', 'create-page', __( 'Create your page', 'astravita-sites-network' ), self::CODE );
+	}
+
+	/** Made once, on the main site. Somebody may rename or move it, so its number is kept. */
+	public static function make_page( string $option, string $slug, string $title, string $code ): void {
+		if ( ! is_main_site() || wp_installing() || get_option( $option ) || ! add_option( $option, 'making' ) ) {
 			return;
 		}
 		$id = wp_insert_post(
 			array(
 				'post_type'      => 'page',
 				'post_status'    => 'publish',
-				'post_name'      => 'create-page',
-				'post_title'     => __( 'Create your page', 'astravita-sites-network' ),
-				'post_content'   => '<!-- wp:shortcode -->[' . self::CODE . ']<!-- /wp:shortcode -->',
+				'post_name'      => $slug,
+				'post_title'     => $title,
+				'post_content'   => "<!-- wp:shortcode -->[$code]<!-- /wp:shortcode -->",
 				'comment_status' => 'closed',
 			)
 		);
-		update_option( 'avsn_guide_page', (int) $id );
+		update_option( $option, (int) $id );
+	}
+
+	public static function page_url( string $option, string $path ): string {
+		if ( ! is_main_site() ) {
+			switch_to_blog( get_main_site_id() );
+			$url = self::page_url( $option, $path );
+			restore_current_blog();
+			return $url;
+		}
+		$id = (int) get_option( $option );
+		return ( $id ? (string) get_permalink( $id ) : '' ) ?: home_url( $path );
 	}
 
 	/** @param string $for me | new | the number of a page. */
 	public static function url( string $for = '' ): string {
-		if ( ! is_main_site() ) {
-			switch_to_blog( get_main_site_id() );
-			$url = self::url( $for );
-			restore_current_blog();
-			return $url;
-		}
-		$url = (string) get_permalink( (int) get_option( 'avsn_guide_page' ) );
-		$url = $url ?: home_url( '/create-page/' );
+		$url = self::page_url( 'avsn_guide_page', '/create-page/' );
 		return '' === $for ? $url : add_query_arg( 'for', $for, $url );
 	}
 
@@ -190,14 +198,14 @@ final class AVSN_Guide {
 					<?php endforeach; ?>
 				</select>
 				<label for="avsn-title"><?php esc_html_e( 'Title', 'astravita-sites-network' ); ?></label>
-				<input id="avsn-title" name="title" type="text" required maxlength="80" value="<?php echo esc_attr( $old['title'] ); ?>">
+				<input id="avsn-title" name="title" type="text" required minlength="3" maxlength="80" value="<?php echo esc_attr( $old['title'] ); ?>">
 				<label for="avsn-name"><?php esc_html_e( 'Name in the address', 'astravita-sites-network' ); ?></label>
 				<span class="avsn-address"><input id="avsn-name" name="handle" type="text" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="avsn-name-help" value="<?php echo esc_attr( $old['name'] ); ?>" data-avsn-check="<?php echo esc_url( get_admin_url( get_main_site_id(), 'admin-ajax.php' ) ); ?>"><span>.<?php echo esc_html( AVSN_Settings::domain() ); ?></span></span>
 				<p class="avsn-free" role="status" data-free="<?php esc_attr_e( 'This address is free.', 'astravita-sites-network' ); ?>"></p>
 				<p id="avsn-name-help"><?php esc_html_e( 'English letters, numbers and dashes. Leave empty to use the title. It cannot be changed later.', 'astravita-sites-network' ); ?></p>
 				<label for="avsn-about"><?php esc_html_e( 'A few words about it', 'astravita-sites-network' ); ?></label>
 				<textarea id="avsn-about" name="about" rows="4" required maxlength="5000"><?php echo esc_textarea( $old['about'] ); ?></textarea>
-				<p><?php esc_html_e( 'Your page opens at once. Next you choose its website.', 'astravita-sites-network' ); ?></p>
+				<p><?php esc_html_e( 'Your page opens at once. Next you can register its website.', 'astravita-sites-network' ); ?></p>
 				<button type="submit" class="button button-primary"><?php esc_html_e( 'Make the page', 'astravita-sites-network' ); ?></button>
 			</form>
 		</div>
@@ -223,7 +231,7 @@ final class AVSN_Guide {
 		if ( $group && function_exists( 'groups_is_user_admin' ) && groups_is_user_admin( get_current_user_id(), $group ) ) {
 			groups_update_groupmeta( $group, 'avsn_page', $id );
 		}
-		$text = 'publish' === get_post_status( $id ) ? __( 'Your page is open. Now you can choose what its address shows.', 'astravita-sites-network' ) : __( 'Your page is saved. It opens after an editor has looked at it.', 'astravita-sites-network' );
+		$text = 'publish' === get_post_status( $id ) ? __( 'Your page is open. Now you can register its website address.', 'astravita-sites-network' ) : __( 'Your page is saved. It opens after an editor has looked at it.', 'astravita-sites-network' );
 		set_site_transient( 'avsn_msg_' . get_current_user_id(), array( 'ok' => true, 'code' => '', 'text' => $text, 'mode' => '', 'link' => '' ), MINUTE_IN_SECONDS );
 		wp_safe_redirect( self::url( (string) $id ) );
 		exit;
@@ -239,8 +247,8 @@ final class AVSN_Guide {
 		}
 		$title = mb_substr( trim( $title ), 0, 80 );
 		$about = mb_substr( trim( $about ), 0, 5000 );
-		if ( '' === $title || '' === $about ) {
-			return new WP_Error( 'avsn_input', __( 'Write a title and a few words about the page.', 'astravita-sites-network' ) );
+		if ( mb_strlen( $title ) < 3 || '' === $about ) {
+			return new WP_Error( 'avsn_input', __( 'Write a title of at least 3 letters and a few words about the page.', 'astravita-sites-network' ) );
 		}
 		if ( function_exists( 'avid_is_verified_adult' ) && ! avid_is_verified_adult( $user_id ) && count( self::own_pages( $user_id ) ) >= 3 && ! AVPG_Kit::is_editor( $user_id ) ) {
 			return new WP_Error( 'avsn_three', __( 'You can make 3 pages now, and more once you are verified with Smart-ID.', 'astravita-sites-network' ) );
@@ -265,11 +273,11 @@ final class AVSN_Guide {
 	public static function page_tools( $list, $id ): array {
 		$list = (array) $list;
 		$row  = AVSN_Names::get( AVPG_People::name_of( (int) $id ) );
-		if ( $row && $row->page_id === (int) $id && 'profile' !== $row->mode ) {
+		if ( $row && $row->page_id === (int) $id && 'open' === $row->registered && 'profile' !== $row->mode ) {
 			$list[] = array( 'label' => AVSN_Names::host( $row->name ), 'url' => 'https://' . AVSN_Names::host( $row->name ) . '/' );
 		}
 		if ( 'owner' === AVPG_People::role( (int) $id, get_current_user_id() ) ) {
-			$list[] = array( 'label' => __( 'Choose the website', 'astravita-sites-network' ), 'url' => self::url( (string) (int) $id ) );
+			$list[] = array( 'label' => $row ? __( 'Choose the website', 'astravita-sites-network' ) : __( 'Register the website', 'astravita-sites-network' ), 'url' => self::url( (string) (int) $id ) );
 		}
 		return $list;
 	}
